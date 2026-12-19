@@ -30,10 +30,10 @@ Text {
     onTriggered: check.running = true
   }
 
-  text: root.info.count > 0 ? root.info.count + " updates" : ""
-  color: Config.color("foreground", "#e0e0e0")
+  text: "\uf0ed"
+  color: root.info.count > 0 ? Config.color("accent", "#f04a32") : Config.color("foreground", "#ffffff")
   font.family: Config.value(Config.font, "family", "monospace")
-  font.pixelSize: Config.value(Config.font, "size", 11)
+  font.pixelSize: Config.value(Config.font, "size", 12)
   verticalAlignment: Text.AlignVCenter
 
   MouseArea {

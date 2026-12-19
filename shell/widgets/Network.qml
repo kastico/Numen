@@ -5,19 +5,11 @@ import ".."
 Text {
   id: root
 
-  readonly property string state: {
-    switch (Networking.connectivity) {
-    case NetworkConnectivity.Full: return "online"
-    case NetworkConnectivity.Limited: return "limited"
-    case NetworkConnectivity.Portal: return "portal"
-    case NetworkConnectivity.None: return "offline"
-    default: return "…"
-    }
-  }
+  readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
 
-  text: root.state
-  color: Config.color("foreground", "#e0e0e0")
+  text: root.online ? "\uf1eb" : "\uf00d"
+  color: root.online ? Config.color("foreground", "#ffffff") : Config.color("muted", "#9a9a9a")
   font.family: Config.value(Config.font, "family", "monospace")
-  font.pixelSize: Config.value(Config.font, "size", 11)
+  font.pixelSize: Config.value(Config.font, "size", 12)
   verticalAlignment: Text.AlignVCenter
 }

@@ -28,6 +28,14 @@ Item {
     return root.colors[name] || fallback
   }
 
+  // Cross-component actions go through Quickshell's IPC so popups and widgets
+  // stay independent of each other's object tree.
+  function ipc(target, method, args) {
+    var cmd = ["qs", "-p", Quickshell.shellPath("."), "ipc", "call", target, method]
+    if (args !== undefined) cmd.push(JSON.stringify(args))
+    Quickshell.execDetached(cmd)
+  }
+
   function merge(base, override) {
     if (override === undefined || override === null) return base
     if (base === null || typeof base !== "object" || Array.isArray(override)) return override
