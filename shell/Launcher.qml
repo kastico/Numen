@@ -1,0 +1,157 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import "."
+
+PanelWindow {
+  id: launcher
+
+  visible: false
+  color: "transparent"
+  anchors { top: true; bottom: true; left: true; right: true }
+  exclusionMode: ExclusionMode.Ignore
+  WlrLayershell.layer: WlrLayer.Overlay
+  WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+  property var results: []
+  property int selected: 0
+
+  function filter(query) {
+    var q = query.toLowerCase()
+    var all = DesktopEntries.applications.values
+    var max = Config.value(Config.launcher, "maxResults", 8)
+    var out = []
+    for (var i = 0; i < all.length && out.length < max; i++) {
+      var app = all[i]
+      if (!q || app.name.toLowerCase().indexOf(q) >= 0) out.push(app)
+    }
+    launcher.results = out
+    launcher.selected = 0
+  }
+
+  function launch(app) {
+    if (!app) return
+    Quickshell.execDetached(app.command.length > 0 ? app.command : ["gtk-launch", app.id])
+    launcher.visible = false
+  }
+
+  IpcHandler {
+    target: "launcher"
+
+    function toggle(): void {
+      if (launcher.visible) {
+        launcher.visible = false
+        return
+      }
+      search.text = ""
+      launcher.filter("")
+      launcher.visible = true
+      search.forceActiveFocus()
+    }
+
+    function open(): void {
+      if (!launcher.visible) toggle()
+    }
+
+    function close(): void {
+      launcher.visible = false
+    }
+  }
+
+  // The application list loads asynchronously; re-filter when it arrives.
+  Connections {
+    target: DesktopEntries.applications
+    function onValuesChanged() {
+      if (launcher.visible) launcher.filter(search.text)
+    }
+  }
+
+  MouseArea {
+    anchors.fill: parent
+    onClicked: launcher.visible = false
+  }
+
+  Rectangle {
+    id: card
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.top: parent.top
+    anchors.topMargin: Config.value(Config.launcher, "topMargin", 120)
+    width: Config.value(Config.launcher, "width", 560)
+    height: column.implicitHeight + 24
+    radius: 8
+    color: Config.color("launcherBackground", "#f2161616")
+    border.width: 1
+    border.color: Config.color("border", "#333333")
+
+    Column {
+      id: column
+      anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+      spacing: 8
+
+      TextInput {
+        id: search
+        width: parent.width
+        color: Config.color("foreground", "#e0e0e0")
+        font.family: Config.value(Config.font, "family", "monospace")
+        font.pixelSize: 16
+        onTextChanged: launcher.filter(text)
+        Keys.onPressed: function(event) {
+          if (event.key === Qt.Key_Escape) {
+            launcher.visible = false
+            event.accepted = true
+          } else if (event.key === Qt.Key_Down) {
+            launcher.selected = Math.min(launcher.selected + 1, launcher.results.length - 1)
+            event.accepted = true
+          } else if (event.key === Qt.Key_Up) {
+            launcher.selected = Math.max(launcher.selected - 1, 0)
+            event.accepted = true
+          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            launcher.launch(launcher.results[launcher.selected])
+            event.accepted = true
+          }
+        }
+
+        Text {
+          visible: search.text === ""
+          anchors.fill: parent
+          verticalAlignment: Text.AlignVCenter
+          text: "Search applications…"
+          color: Config.color("foreground", "#e0e0e0")
+          opacity: 0.4
+          font: search.font
+        }
+      }
+
+      Repeater {
+        model: launcher.results
+
+        Rectangle {
+          id: entry
+          required property var modelData
+          required property int index
+
+          width: column.width
+          height: 28
+          radius: 4
+          color: entry.index === launcher.selected ? Config.color("accent", "#7aa2f7") : "transparent"
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 8
+            text: entry.modelData.name
+            color: entry.index === launcher.selected ? Config.color("accentForeground", "#101010") : Config.color("foreground", "#e0e0e0")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: 13
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            onClicked: launcher.launch(entry.modelData)
+          }
+        }
+      }
+    }
+  }
+}
