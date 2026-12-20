@@ -23,7 +23,7 @@ PanelWindow {
     anchors.bottom: parent.bottom
     width: parent.width
     height: 1
-    color: Config.color("barHairline", "#33d6a84b")
+    color: Config.color("barHairline", "#33f04a32")
   }
 
   Item {

@@ -13,6 +13,6 @@ ChamferPanel {
 
   chamfer: Config.value(Config.window, "chamfer", 4)
   fill: Config.color("cardBackground", "#f514191d")
-  stroke: Config.color("cardBorder", "#40d6a84b")
+  stroke: Config.color("cardBorder", "#40f04a32")
   strokeWidth: 1
 }

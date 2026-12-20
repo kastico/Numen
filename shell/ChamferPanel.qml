@@ -6,7 +6,7 @@ Item {
   id: root
 
   property color fill: Config.color("cardBackground", "#f514191d")
-  property color stroke: Config.color("cardBorder", "#40d6a84b")
+  property color stroke: Config.color("cardBorder", "#40f04a32")
   property int chamfer: Config.value(Config.window, "chamfer", 4)
   property real strokeWidth: 1
 
