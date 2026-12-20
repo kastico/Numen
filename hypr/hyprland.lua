@@ -96,17 +96,17 @@ else
 end
 
 -- Numen bindings ------------------------------------------------------------
-bind("SUPER + SPACE", "Numen launcher", "numen ipc call launcher toggle")
-bind("SUPER + A", "Numen island", "numen ipc call island toggle")
-bind("SUPER + SHIFT + M", "Numen menu", "numen ipc call menu toggle")
-bind("SUPER + SHIFT + P", "Power menu", "numen ipc call menu openPower")
-bind("SUPER + SHIFT + D", "Defaults menu", "numen ipc call menu openDefaults")
-bind("SUPER + SHIFT + K", "Keybindings menu", "numen ipc call menu openKeybindings")
+bind("SUPER + SPACE", "Numen launcher", "numen run ui.launcher")
+bind("SUPER + A", "Numen island", "numen run ui.island")
+bind("SUPER + SHIFT + M", "Numen workbench", "numen run ui.workbench")
+bind("SUPER + SHIFT + P", "Power menu", "numen run ui.power")
+bind("SUPER + SHIFT + D", "Defaults menu", "numen run ui.defaults")
+bind("SUPER + SHIFT + K", "Keybindings menu", "numen run ui.keybindings")
 bind("SUPER + Q", "Close window", hl.dsp.window.close())
-bind("SUPER + RETURN", "Terminal", "numen open terminal")
-bind("SUPER + SHIFT + RETURN", "Browser", "numen open browser")
-bind("SUPER + SHIFT + F", "Files", "numen open files")
-bind("SUPER + SHIFT + N", "Editor", "numen open editor")
+bind("SUPER + RETURN", "Terminal", "numen run app.terminal")
+bind("SUPER + SHIFT + RETURN", "Browser", "numen run app.browser")
+bind("SUPER + SHIFT + F", "Files", "numen run app.files")
+bind("SUPER + SHIFT + N", "Editor", "numen run app.editor")
 
 for i = 1, 5 do
   local key = "code:" .. tostring(9 + i)

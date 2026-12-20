@@ -1,0 +1,68 @@
+{
+  "groups": [
+    {
+      "id": "cast",
+      "label": "Cast",
+      "glyph": "󰀻",
+      "hint": "Launch and open",
+      "actions": [
+        { "id": "app.launcher", "label": "Applications", "glyph": "󰀻", "qs": ["launcher", "toggle"] },
+        { "id": "app.browser", "label": "Browser", "glyph": "󰖟", "open": "browser" },
+        { "id": "app.terminal", "label": "Terminal", "glyph": "󰆍", "open": "terminal" },
+        { "id": "app.files", "label": "Files", "glyph": "󰉋", "open": "files" },
+        { "id": "app.editor", "label": "Editor", "glyph": "󰏫", "open": "editor" }
+      ]
+    },
+    {
+      "id": "shape",
+      "label": "Shape",
+      "glyph": "󰒓",
+      "hint": "Defaults and shortcuts",
+      "actions": [
+        { "id": "workbench.defaults", "label": "Defaults", "glyph": "󰒓", "view": "defaults", "value": "apps" },
+        { "id": "workbench.keybindings", "label": "Keybindings", "glyph": "󰌌", "view": "keybindings" }
+      ]
+    },
+    {
+      "id": "attune",
+      "label": "Attune",
+      "glyph": "󰒲",
+      "hint": "Live lenses",
+      "actions": [
+        { "id": "lens.display", "label": "Display", "glyph": "󰍹", "qs": ["popup", "open", "display"] },
+        { "id": "lens.audio", "label": "Sound", "glyph": "󰕾", "qs": ["popup", "open", "audio"] },
+        { "id": "lens.network", "label": "Network", "glyph": "󰖟", "qs": ["popup", "open", "network"] },
+        { "id": "lens.bluetooth", "label": "Bluetooth", "glyph": "󰂯", "qs": ["popup", "open", "bluetooth"] },
+        { "id": "lens.notifications", "label": "Notifications", "glyph": "󰂚", "qs": ["popup", "open", "notifications"] },
+        { "id": "lens.system", "label": "System monitor", "glyph": "󰍛", "qs": ["popup", "open", "system"] },
+        { "id": "lens.ai", "label": "AI usage", "glyph": "󰚩", "qs": ["popup", "open", "ai"] }
+      ]
+    },
+    {
+      "id": "tend",
+      "label": "Tend",
+      "glyph": "󰐥",
+      "hint": "Session",
+      "actions": [
+        { "id": "session.lock", "label": "Lock", "glyph": "󰌾", "exec": ["hyprlock"] },
+        { "id": "session.logout", "label": "Log Out", "glyph": "󰈆", "exec": ["hyprctl", "eval", "hl.dispatch(hl.dsp.exit())"] },
+        { "id": "session.reboot", "label": "Reboot", "glyph": "󰜉", "exec": ["systemctl", "reboot"] },
+        { "id": "session.shutdown", "label": "Shut Down", "glyph": "󰐥", "exec": ["systemctl", "poweroff"] }
+      ]
+    },
+    {
+      "id": "internal",
+      "label": "Internal",
+      "glyph": "",
+      "hidden": true,
+      "actions": [
+        { "id": "ui.launcher", "label": "Launcher", "qs": ["launcher", "toggle"] },
+        { "id": "ui.island", "label": "Island", "qs": ["island", "toggle"] },
+        { "id": "ui.workbench", "label": "Workbench", "qs": ["menu", "toggle"] },
+        { "id": "ui.power", "label": "Power menu", "qs": ["menu", "openPower"] },
+        { "id": "ui.defaults", "label": "Defaults menu", "qs": ["menu", "openDefaults"] },
+        { "id": "ui.keybindings", "label": "Keybindings menu", "qs": ["menu", "openKeybindings"] }
+      ]
+    }
+  ]
+}
