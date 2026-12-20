@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Install the Omancer shell for the current user. Re-runnable.
-#   ./install.sh          ~/.local/bin/omancer wrapper
-#   ./install.sh --hypr   also link hypr/ into ~/.config/omancer/hypr
+# Install the Numen shell for the current user. Re-runnable.
+#   ./install.sh          ~/.local/bin/numen wrapper
+#   ./install.sh --hypr   also link hypr/ into ~/.config/numen/hypr
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 config=${XDG_CONFIG_HOME:-$HOME/.config}
-omancer=$config/omancer
+numen=$config/numen
 
 link() { # link <target> <linkname>
   mkdir -p "$(dirname "$2")"
@@ -18,31 +18,31 @@ link() { # link <target> <linkname>
   echo "linked $2 -> $1"
 }
 
-mkdir -p "$omancer" "$HOME/.local/bin"
+mkdir -p "$numen" "$HOME/.local/bin"
 
-cat >"$HOME/.local/bin/omancer" <<EOF
+cat >"$HOME/.local/bin/numen" <<EOF
 #!/bin/sh
 exec qs -p "$repo/shell" "\$@"
 EOF
-chmod +x "$HOME/.local/bin/omancer"
-echo "wrote $HOME/.local/bin/omancer"
+chmod +x "$HOME/.local/bin/numen"
+echo "wrote $HOME/.local/bin/numen"
 
 echo "distro: $(sh "$repo/platform/detect")"
 
 if [ "${1:-}" = "--hypr" ]; then
-  link "$repo/hypr" "$omancer/hypr"
+  link "$repo/hypr" "$numen/hypr"
   cat <<EOF
 
 Add to ~/.config/hypr/hyprland.conf:
-  source = $omancer/hypr/looknfeel.conf
-  source = $omancer/hypr/bindings.conf
-  source = $omancer/hypr/autostart.conf
+  source = $numen/hypr/looknfeel.conf
+  source = $numen/hypr/bindings.conf
+  source = $numen/hypr/autostart.conf
 EOF
 fi
 
 cat <<EOF
 
-Run now:  omancer
-Launcher: omancer ipc call launcher toggle
-Override: $omancer/tokens.json (any subset of shell/tokens.json)
+Run now:  numen
+Launcher: numen ipc call launcher toggle
+Override: $numen/tokens.json (any subset of shell/tokens.json)
 EOF

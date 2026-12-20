@@ -4,14 +4,14 @@ import Quickshell
 import Quickshell.Io
 
 // One place for every tunable. shell/tokens.json ships the defaults;
-// ~/.config/omancer/tokens.json overrides any subset of its keys (deep-merged).
+// ~/.config/numen/tokens.json overrides any subset of its keys (deep-merged).
 Item {
   id: root
 
   property var tokens: ({})
 
-  readonly property string userDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omancer"
-  readonly property string platformDir: Quickshell.env("OMANCER_PLATFORM_DIR") || Quickshell.shellPath("../platform")
+  readonly property string userDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/numen"
+  readonly property string platformDir: Quickshell.env("NUMEN_PLATFORM_DIR") || Quickshell.shellPath("../platform")
 
   readonly property var bar: root.tokens.bar || ({})
   readonly property var colors: root.tokens.colors || ({})
@@ -54,7 +54,7 @@ Item {
       var overrides = root.overridesText ? JSON.parse(root.overridesText) : null
       root.tokens = root.merge(defaults, overrides)
     } catch (e) {
-      console.warn("Omancer: invalid tokens JSON: " + e)
+      console.warn("Numen: invalid tokens JSON: " + e)
     }
   }
 
@@ -66,7 +66,7 @@ Item {
       root.refresh()
     }
     onFileChanged: reload()
-    onLoadFailed: console.warn("Omancer: cannot read shell/tokens.json")
+    onLoadFailed: console.warn("Numen: cannot read shell/tokens.json")
   }
 
   FileView {

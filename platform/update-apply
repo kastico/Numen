@@ -16,7 +16,7 @@ fedora | rhel | centos)
   exec sudo dnf upgrade
   ;;
 *)
-  echo "Omancer: no update command for '$id'"
+  echo "Numen: no update command for '$id'"
   printf 'Press Enter to close...'
   read _
   ;;

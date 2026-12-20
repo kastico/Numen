@@ -1,4 +1,4 @@
-# Omancer
+# Numen
 
 A small, distro-agnostic desktop shell for Hyprland: a top bar, a launcher, and
 a themeable window look. Clean-room, inspired by Omarchy's shell.
@@ -32,23 +32,23 @@ The bar maps on every monitor. `Ctrl+C` stops it. Changes to QML are hot-reloade
 ## Install
 
 ```sh
-./install.sh          # ~/.local/bin/omancer wrapper
-./install.sh --hypr   # also link hypr/ into ~/.config/omancer/hypr
+./install.sh          # ~/.local/bin/numen wrapper
+./install.sh --hypr   # also link hypr/ into ~/.config/numen/hypr
 ```
 
 Then:
 
 ```sh
-omancer                                  # start the shell
-omancer ipc call launcher toggle         # toggle the launcher
+numen                                  # start the shell
+numen ipc call launcher toggle         # toggle the launcher
 ```
 
 Add to your `~/.config/hypr/hyprland.conf`:
 
 ```
-source = ~/.config/omancer/hypr/looknfeel.conf   # optional look
-source = ~/.config/omancer/hypr/bindings.conf    # SUPER+Space etc.
-exec-once = omancer
+source = ~/.config/numen/hypr/looknfeel.conf   # optional look
+source = ~/.config/numen/hypr/bindings.conf    # SUPER+Space etc.
+exec-once = numen
 ```
 
 `install.sh` never overwrites an existing config file: it backs it up with a
@@ -57,7 +57,7 @@ timestamp first, and only links what you ask for.
 ## Customize
 
 1. **Tokens** - edit `shell/tokens.json`, or put any subset of it in
-   `~/.config/omancer/tokens.json`. Keys are merged over the defaults.
+   `~/.config/numen/tokens.json`. Keys are merged over the defaults.
 2. **Layout** - the bar reads `bar.left`, `bar.center`, `bar.right` as lists of
    widget names. Reorder, remove, or point at a path: `"widgets/MyWidget.qml"`.
 3. **QML** - drop a new component in `shell/widgets/` and name it in the tokens.
