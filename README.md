@@ -1,25 +1,32 @@
 # Numen
 
-Numen is a medium: a magical object with the power to help us cast our spells
-and shape what we want to create.
+A desktop shell for Hyprland, built with Quickshell.
 
-In practice, this is a desktop shell for Hyprland - a bar, a menu and a
-launcher - built around my workflow. Easy to edit, easy to make your own.
+Numen takes its name from the Latin *numen*, the power that dwells in an object. It is a medium: a tool that helps you cast your spells and shape what you want to create.
 
-## Try it
+![Numen](docs/screenshot.png)
 
-```sh
-qs -p ./shell
-```
+## Status
 
-## Make it yours
+Numen is in early development. Features, structure and configuration may change between releases.
 
-- `shell/tokens.json` - colors, sizes, fonts, bar layout
-- `~/.config/numen/tokens.json` - your overrides, merged over the defaults
-- `shell/widgets/` - drop in a QML widget and name it in the bar layout
+## Customization
 
-## Install
+Numen is designed to be easy to edit and easy to make your own.
 
-```sh
-./install.sh
-```
+- `shell/tokens.json`: default colors, sizes, fonts and bar layout
+- `~/.config/numen/tokens.json`: user overrides, merged over the defaults
+- `shell/widgets/`: custom QML widgets, referenced by name in the bar layout
+
+## Requirements
+
+- Hyprland
+- Quickshell
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+## License
+
+Released under the [MIT License](LICENSE).
