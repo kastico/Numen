@@ -132,5 +132,6 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("dbus-update-activation-environment --systemd --all")
   if exists("/usr/bin/hyprpaper") or exists("/bin/hyprpaper") then hl.exec_cmd("hyprpaper") end
   if exists("/usr/bin/hypridle") or exists("/bin/hypridle") then hl.exec_cmd("hypridle") end
+  if exists("/usr/bin/hyprsunset") or exists("/bin/hyprsunset") then hl.exec_cmd("hyprsunset") end
   hl.exec_cmd(home .. "/.local/bin/numen")
 end)
