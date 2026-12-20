@@ -70,17 +70,37 @@ Item {
   readonly property int maxPanelHeight: Math.max(160, Math.min(Config.value(root.cfg, "maxHeight", 420), root.screenHeight - 48))
   readonly property bool pinned: root.ui ? root.ui.islandPinned : false
   readonly property var islandWidgets: Array.isArray(root.cfg.widgets) ? root.cfg.widgets : []
-  readonly property var galleryTiles: {
-    var out = [
+  readonly property var gallerySections: {
+    var shell = [
       { id: "agents", title: "AI agents", glyph: "✦", page: "agents" },
       { id: "music", title: "Now playing", glyph: "♪", page: "music" },
-      { id: "tools", title: "Extensions", glyph: "▦", page: "tools" },
+      { id: "tools", title: "Tools", glyph: "▦", page: "tools" },
       { id: "settings", title: "Island settings", glyph: "⚙", page: "settings" }
     ]
+    var widgets = []
+    var extensions = []
+    var seen = ({})
     for (var i = 0; i < root.islandWidgets.length; i++) {
       var id = String(root.islandWidgets[i])
-      out.push({ id: id, title: Meta.titleFor(id), glyph: Meta.glyphFor(id), ext: id })
+      if (seen[id]) continue
+      seen[id] = true
+      var title = Meta.titleFor(id)
+      var tile = { id: id, title: title, glyph: Meta.isKnown(id) ? Meta.glyphFor(id) : String(title).charAt(0).toUpperCase(), ext: id }
+      if (Meta.isKnown(id)) widgets.push(tile)
+      else extensions.push(tile)
     }
+    function byTitle(a, b) { return String(a.title).localeCompare(String(b.title)) }
+    widgets.sort(byTitle)
+    extensions.sort(byTitle)
+    return [
+      { label: "Shell", tiles: shell },
+      { label: "Widgets", tiles: widgets },
+      { label: "Extensions", tiles: extensions }
+    ]
+  }
+  readonly property var galleryTiles: {
+    var out = []
+    for (var i = 0; i < root.gallerySections.length; i++) out = out.concat(root.gallerySections[i].tiles)
     return out
   }
   readonly property string sectionTitle: {
@@ -88,7 +108,7 @@ Item {
     switch (root.page) {
     case "agents": return "AI agents"
     case "music": return "Now playing"
-    case "tools": return "Extensions"
+    case "tools": return "Tools"
     case "settings": return "Island settings"
     }
     return "Island"
@@ -978,7 +998,7 @@ Item {
             id: gallery
             anchors.fill: parent
             visible: root.home
-            tiles: root.galleryTiles
+            sections: root.gallerySections
             query: root.searchText
             onOpen: function(id) { root.openTile(id) }
           }
@@ -1115,6 +1135,7 @@ Item {
             anchors.fill: parent
             visible: root.extension !== ""
             widgetId: root.extension
+            availableHeight: Math.max(140, root.maxPanelHeight - root.chromeHeight)
             ui: root.ui
             notifier: root.notifier
           }

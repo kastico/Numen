@@ -16,6 +16,17 @@ Item {
   property bool open: false
   property Item focusTarget: null
   property Item content: null
+  // Set while the island hosts this panel: the card then follows that item's
+  // screen rectangle and draws no background of its own, so the panel looks
+  // like an island page instead of a floating popup.
+  property Item embeddedHost: null
+  readonly property bool embedded: root.embeddedHost !== null
+  readonly property rect embeddedRect: {
+    if (!root.embeddedHost) return Qt.rect(0, 0, 0, 0)
+    var point = root.embeddedHost.mapToItem(null, 0, 0)
+    return Qt.rect(Math.round(point.x), Math.round(point.y),
+                   Math.round(root.embeddedHost.width), Math.round(root.embeddedHost.height))
+  }
   property real contentWidth: 380
   property real contentHeight: 320
   property bool centerOnBar: true
@@ -40,8 +51,12 @@ Item {
   readonly property real screenHeight: root.targetScreen ? root.targetScreen.height : 1080
   readonly property real availableCardWidth: Math.max(240, root.screenWidth - 24)
   readonly property real availableCardHeight: Math.max(180, root.screenHeight - root.barHeight - 24)
-  readonly property real cardWidth: Math.min(Math.max(200, root.contentWidth + root.padding * 2), root.screenWidth - 16)
-  readonly property real cardHeight: Math.min(Math.max(96, root.contentHeight + root.padding * 2), root.screenHeight - root.barHeight - 16)
+  readonly property real cardWidth: root.embedded
+    ? Math.max(1, root.embeddedRect.width)
+    : Math.min(Math.max(200, root.contentWidth + root.padding * 2), root.screenWidth - 16)
+  readonly property real cardHeight: root.embedded
+    ? Math.max(1, root.embeddedRect.height)
+    : Math.min(Math.max(96, root.contentHeight + root.padding * 2), root.screenHeight - root.barHeight - 16)
 
   readonly property point anchorPoint: {
     if (!root.centerOnBar && root.anchorItem) {
@@ -50,10 +65,14 @@ Item {
     }
     return Qt.point(root.screenWidth / 2, root.barHeight)
   }
-  readonly property real cardX: Math.max(8, Math.min(root.screenWidth - root.cardWidth - 8,
-    Math.round(root.centerOnBar ? (root.screenWidth - root.cardWidth) / 2 : root.anchorPoint.x - root.cardWidth / 2)))
-  readonly property real cardY: Math.max(root.barHeight + 4, Math.min(root.screenHeight - root.cardHeight - 8,
-    Math.round(root.anchorPoint.y + 6)))
+  readonly property real cardX: root.embedded
+    ? root.embeddedRect.x
+    : Math.max(8, Math.min(root.screenWidth - root.cardWidth - 8,
+      Math.round(root.centerOnBar ? (root.screenWidth - root.cardWidth) / 2 : root.anchorPoint.x - root.cardWidth / 2)))
+  readonly property real cardY: root.embedded
+    ? root.embeddedRect.y
+    : Math.max(root.barHeight + 4, Math.min(root.screenHeight - root.cardHeight - 8,
+      Math.round(root.anchorPoint.y + 6)))
 
   visible: false
 
@@ -139,9 +158,9 @@ Item {
       width: root.cardWidth
       height: root.cardHeight
       z: 1
-      radius: Style.cornerRadius + 4
-      color: Commons.Color.popups.background
-      border.width: 1
+      radius: root.embedded ? 0 : Style.cornerRadius + 4
+      color: root.embedded ? "transparent" : Commons.Color.popups.background
+      border.width: root.embedded ? 0 : 1
       border.color: Util.alpha(Commons.Color.accent, 0.55)
       clip: true
       opacity: root.open ? 1 : 0
@@ -154,7 +173,7 @@ Item {
       Item {
         id: body
         anchors.fill: parent
-        anchors.margins: root.padding
+        anchors.margins: root.embedded ? 0 : root.padding
       }
     }
   }

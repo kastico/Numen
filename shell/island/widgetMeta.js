@@ -16,7 +16,10 @@ function titleFor(id, fallback) {
   case "Workspaces": return "Workspaces"
   case "Menu": return "Menu"
   }
-  return fallback || s.split("/").pop().replace(/\.qml$/i, "")
+  var name = s.replace(/^ext:/, "").split("/").pop().replace(/\.qml$/i, "")
+  if (name.indexOf(".") >= 0) name = name.split(".").pop()
+  name = name.replace(/[-_]/g, " ").replace(/\b\w/g, function(c) { return c.toUpperCase() })
+  return fallback || name
 }
 
 function glyphFor(id) {
@@ -36,4 +39,8 @@ function glyphFor(id) {
   case "Menu": return "✦"
   }
   return "◆"
+}
+
+function isKnown(id) {
+  return glyphFor(id) !== "◆"
 }

@@ -17,6 +17,7 @@ Item {
   readonly property string spec: typeof modelData === "string"
     ? modelData
     : (modelData && (modelData.source || modelData.id) ? String(modelData.source || modelData.id) : "")
+  readonly property var contentItem: loader.item
 
   implicitWidth: loader.item ? loader.item.implicitWidth : 0
   implicitHeight: loader.item ? loader.item.implicitHeight : 0
