@@ -69,7 +69,8 @@ Item {
   function adoptChildContent() {
     if (root.content) return
     var list = root.children
-    for (var i = 0; i < list.length; i++) {
+    // Plugins may place helper-only items (shortcuts) before the real content.
+    for (var i = list.length - 1; i >= 0; i--) {
       var child = list[i]
       if (child && child !== win) {
         root.content = child
