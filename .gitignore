@@ -1,0 +1,14 @@
+# AI helper docs: kept locally, not in the repo
+AGENTS.md
+CLAUDE.md
+GLOSSARY.md
+docs/adr/
+.pi/
+.claude/
+.agents/
+.cursor/
+.codex/
+
+# Junk
+*.log
+.DS_Store
