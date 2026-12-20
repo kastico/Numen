@@ -55,15 +55,14 @@ Rectangle {
       Layout.fillWidth: true
       spacing: 7
 
-      AgentMark {
+      AgentBadge {
         Layout.preferredWidth: 18
         Layout.preferredHeight: 18
         agentId: card.agent.id || ""
         agentName: card.agent.name || ""
         size: 18
-        tile: true
         breathing: card.working
-        pulse: card.attention
+        attention: card.attention
       }
 
       Text {
@@ -75,6 +74,13 @@ Rectangle {
         font.family: Config.value(Config.font, "family", "monospace")
         font.pixelSize: 12
         font.bold: true
+      }
+
+      Text {
+        text: card.provider.name
+        color: Config.color("muted", "#9A9A9A")
+        font.family: Config.value(Config.font, "family", "monospace")
+        font.pixelSize: 9
       }
 
       Text {

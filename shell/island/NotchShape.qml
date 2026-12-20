@@ -1,14 +1,17 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The hanging notch silhouette (same construction as Vorssaint's NotchShape):
-// small concave shoulders at the top edge and large rounded bottom corners.
+// Rounded shape for the Island. Compact it is a pill (equal radii); open it is
+// the hanging notch: small top shoulders and larger bottom corners. Both radii
+// are explicit so the Island can morph between the two continuously.
 Item {
   id: root
 
   property color fill: "#101010"
   property color stroke: "transparent"
   property real strokeWidth: 1
+  property real topRadius: -1
+  property real bottomRadius: -1
 
   Shape {
     anchors.fill: parent
@@ -20,39 +23,32 @@ Item {
       strokeColor: root.stroke
       strokeWidth: root.strokeWidth
       joinStyle: ShapePath.RoundJoin
-
-      PathSvg { path: root.notchPath() }
+      PathSvg { path: root.outline() }
     }
   }
 
-  function notchPath() {
+  function outline() {
     var W = root.width
     var H = root.height
     if (W <= 0 || H <= 0) return "M0 0Z"
 
+    var t = root.topRadius >= 0 ? root.topRadius : Math.min(14, H * 0.19)
+    var b = root.bottomRadius >= 0 ? root.bottomRadius : Math.min(28, H * 0.34)
+    t = Math.max(0, Math.min(t, W / 2, H / 2))
+    b = Math.max(0, Math.min(b, W / 2, H / 2))
+
     var k = 0.55228475
-    var shoulder = Math.min(14, H * 0.19)
-    var radius = Math.max(0, Math.min(Math.min(28, H * 0.34), H / 2, (W - 2 * shoulder) / 2))
-    function f(n) { return Math.round(n * 100) / 100 }
+    var f = function(n) { return Math.round(n * 100) / 100 }
+    var w = f(W), h = f(H), tk = t * k, bk = b * k, t1 = t * (1 - k), b1 = b * (1 - k)
 
-    var s = f(shoulder)
-    var r = f(radius)
-    var w = f(W)
-    var h = f(H)
-    var ws = f(W - shoulder)
-    var sk = f(shoulder * k)
-    var ws1 = f(W - shoulder - shoulder * (1 - k))
-    var sr = f(shoulder + radius)
-    var sr1 = f(shoulder + radius * (1 - k))
-    var shr = f(H - radius * (1 - k))
-
-    return "M0 0 L" + w + " 0"
-      + " C" + f(W - sk) + " 0 " + ws + " " + sk + " " + ws + " " + s
-      + " L" + ws + " " + f(H - radius)
-      + " C" + ws + " " + shr + " " + ws1 + " " + h + " " + f(W - shoulder - radius) + " " + h
-      + " L" + sr + " " + h
-      + " C" + sr1 + " " + h + " " + s + " " + shr + " " + s + " " + f(H - radius)
-      + " L" + s + " " + s
-      + " C" + s + " " + sk + " " + sk + " 0 0 0 Z"
+    return "M" + f(t) + " 0"
+      + " L" + f(W - t) + " 0"
+      + " C" + f(W - t1) + " 0 " + w + " " + f(t1) + " " + w + " " + f(t)
+      + " L" + w + " " + f(H - b)
+      + " C" + w + " " + f(H - b1) + " " + f(W - b1) + " " + h + " " + f(W - b) + " " + h
+      + " L" + f(b) + " " + h
+      + " C" + f(b1) + " " + h + " 0 " + f(H - b1) + " 0 " + f(H - b)
+      + " L0 " + f(t)
+      + " C0 " + f(t1) + " " + f(t1) + " 0 " + f(t) + " 0Z"
   }
 }
