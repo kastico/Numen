@@ -7,12 +7,11 @@ Item {
 
   property var host: null
   readonly property int preferredWidth: 780
-  implicitHeight: main.implicitHeight
+  implicitHeight: columns.implicitHeight
 
-  Item {
-    id: main
+  Row {
+    id: columns
     width: parent.width
-    height: Math.max(sidebar.implicitHeight, right.implicitHeight)
 
     Column {
       id: sidebar
@@ -53,7 +52,7 @@ Item {
           width: sidebar.width
           height: 40
           radius: 2
-          color: hover.containsMouse && !groupRow.current
+          color: groupHover.containsMouse && !groupRow.current
             ? Config.color("hoverFill", "#14e6dfd1")
             : (groupRow.current ? Config.color("selectedFill", "#26f04a32") : "transparent")
 
@@ -89,7 +88,7 @@ Item {
           }
 
           MouseArea {
-            id: hover
+            id: groupHover
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
@@ -114,19 +113,19 @@ Item {
     }
 
     Rectangle {
-      id: divider
-      anchors.top: parent.top
-      x: sidebar.width
       width: 1
-      height: main.height
+      height: Math.max(sidebar.implicitHeight, right.implicitHeight)
       color: Config.color("border", "#2a3035")
+    }
+
+    Item {
+      width: 20
+      height: 1
     }
 
     Column {
       id: right
-      anchors.top: parent.top
-      x: sidebar.width + 21
-      width: main.width - sidebar.width - 21
+      width: columns.width - sidebar.width - 21
       spacing: 10
 
       Text {

@@ -19,7 +19,7 @@ Rectangle {
   readonly property int valueWidth: entry && entry.valueWidth !== undefined ? entry.valueWidth : 112
 
   width: parent ? parent.width : 0
-  height: root.isGroup ? 30 : (root.host ? root.host.rowHeight : 42)
+  height: root.host ? root.host.rowHeight : 42
   radius: 2
   color: hover.containsMouse
     ? (root.selected ? Config.color("selectedFill", "#26f04a32") : Config.color("hoverFill", "#14e6dfd1"))
