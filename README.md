@@ -225,14 +225,22 @@ numen sandbox shell myproj -- pi         # run one agent inside
 numen sandbox shell myproj --work ~/Projects/x -- pi
 numen sandbox shell myproj --ro ~/.pi/agent/auth.json:$HOME/.pi/agent/auth.json -- pi
 numen sandbox list
+numen sandbox show myproj
+numen sandbox share myproj ~/datasets --rw     # add a mount (remembered)
+numen sandbox unshare myproj ~/datasets        # drop it
+numen sandbox network myproj off               # cut the network
 numen sandbox rm myproj
 ```
 
 A sandbox is `~/.local/share/numen/sandboxes/<name>/`: `home/` is mounted as
 `$HOME` and `work/` as the working directory, both persistent between runs.
 `--work DIR` uses an existing project as `/work`; `--ro SRC[:DEST]` and
-`--rw SRC[:DEST]` mount extra host paths. Environment variables (API keys
-included) are inherited.
+`--rw SRC[:DEST]` mount extra host paths. Options given to `shell`/`open` are
+saved in the sandbox's `meta.json`, so the next run keeps them. Environment
+variables (API keys included) are inherited.
+
+The Workbench **Sandboxes** row lists every sandbox with its network state,
+shares and running agents; Enter opens it, and typing a name creates one.
 
 The **AI Sandbox** row in the Workbench AI group opens a sandboxed terminal, and
 Bubblewrap can be installed from **Settings → Dev Tools**.

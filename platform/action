@@ -93,6 +93,9 @@ def run_action(action):
     if view == "keybindings":
         qs_call(["workbench", "openKeybindings"])
         return 0
+    if view == "sandboxes":
+        qs_call(["workbench", "openSandboxes"])
+        return 0
     if isinstance(view, str) and view.startswith("settings-"):
         args = ["workbench", "openSettingsSection", view[len("settings-"):]]
         if isinstance(action.get("filter"), str) and action["filter"]:

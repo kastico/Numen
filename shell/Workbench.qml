@@ -20,6 +20,8 @@ PanelWindow {
   property int selected: 0
   property var registry: ({ groups: [] })
   property var keybindings: []
+  property var sandboxes: []
+  property string sandboxName: ""
 
   visible: false
   color: "transparent"
@@ -56,6 +58,8 @@ PanelWindow {
     if (workbench.page === "") return workbench.currentGroup.label || ""
     var meta = settingsMeta(workbench.page)
     if (meta !== null) return meta.title
+    if (workbench.page === "sandboxes") return "Sandboxes"
+    if (workbench.page === "sandbox") return workbench.sandboxName || "Sandbox"
     if (workbench.page === "defaults") return "Defaults"
     if (workbench.page === "keybindings") return "Keybindings"
     if (workbench.page.indexOf("default-") === 0) return menuCategory(slotForPage(workbench.page)).label
@@ -67,6 +71,8 @@ PanelWindow {
     if (workbench.page === "") return workbench.currentGroup.hint || ""
     var meta = settingsMeta(workbench.page)
     if (meta !== null) return meta.hint
+    if (workbench.page === "sandboxes") return "Pick one, or type a name to create it"
+    if (workbench.page === "sandbox") return "Shares, network and live agents"
     if (workbench.page === "defaults") return "Choose which app fills each role"
     if (workbench.page === "keybindings") return "Live Hyprland bindings"
     if (workbench.page.indexOf("default-") === 0) return "Installed apps for " + menuCategory(slotForPage(workbench.page)).label
@@ -86,6 +92,7 @@ PanelWindow {
     if (workbench.visible) {
       workbench.refreshRegistry()
       workbench.refreshKeybindings()
+      if (workbench.page === "sandboxes" || workbench.page === "sandbox") workbench.refreshSandboxes()
       Qt.callLater(function() {
         if (workbench.isDetail) settingsDetail.forceActiveFocus()
         else search.forceActiveFocus()
@@ -100,6 +107,7 @@ PanelWindow {
     workbench.query = ""
     if (search.text !== "") search.text = ""
     if (workbench.listView) workbench.listView.contentY = 0
+    if (workbench.page === "sandboxes" || workbench.page === "sandbox") workbench.refreshSandboxes()
     if (workbench.visible) Qt.callLater(function() {
       if (workbench.isDetail) settingsDetail.forceActiveFocus()
       else search.forceActiveFocus()
@@ -172,6 +180,50 @@ PanelWindow {
         if (actions[j] && actions[j].id === id) return actions[j]
     }
     return null
+  }
+
+  function refreshSandboxes() {
+    if (!sandboxProc.running) sandboxProc.running = true
+  }
+
+  function runSandbox(args) {
+    if (sandboxExec.running) return
+    sandboxExec.command = [Config.platformDir + "/sandbox"].concat(args)
+    sandboxExec.running = true
+  }
+
+  function sandboxByName(name) {
+    for (var i = 0; i < workbench.sandboxes.length; i++)
+      if (workbench.sandboxes[i] && workbench.sandboxes[i].name === name) return workbench.sandboxes[i]
+    return null
+  }
+
+  // Agent sessions whose cwd is inside the sandbox home or work.
+  function agentsIn(sandbox) {
+    if (!sandbox) return []
+    var list = Services.agents || []
+    var roots = [String(sandbox.home || ""), String(sandbox.work || "")]
+    var out = []
+    for (var i = 0; i < list.length; i++) {
+      var agent = list[i]
+      if (!agent) continue
+      var cwd = String(agent.cwd || "")
+      for (var r = 0; r < roots.length; r++) {
+        var root = roots[r].replace(/\/$/, "")
+        if (root !== "" && (cwd === root || cwd.indexOf(root + "/") === 0)) {
+          out.push(agent)
+          break
+        }
+      }
+    }
+    return out
+  }
+
+  function clockText(seconds) {
+    var total = Math.max(0, Math.floor(Number(seconds) || 0))
+    var minutes = Math.floor(total / 60)
+    if (minutes < 60) return minutes + "m"
+    return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m"
   }
 
   function modText(mask) {
@@ -315,6 +367,32 @@ PanelWindow {
       return bindIds
     }
 
+    if (workbench.page === "sandboxes") {
+      var sandboxIds = []
+      if (workbench.query.trim() !== "") sandboxIds.push("sandbox:new")
+      for (var s = 0; s < workbench.sandboxes.length; s++) sandboxIds.push("sandbox:" + workbench.sandboxes[s].name)
+      sandboxIds.push("back")
+      return sandboxIds
+    }
+
+    if (workbench.page === "sandbox") {
+      var detailIds = []
+      var current = workbench.sandboxByName(workbench.sandboxName)
+      if (current) {
+        detailIds.push("sb:enter")
+        detailIds.push("sb:net")
+        var shares = current.shares || []
+        for (var d = 0; d < shares.length; d++) detailIds.push("sb:share:" + d)
+        var runs = current.running || []
+        for (var run = 0; run < runs.length; run++) detailIds.push("sb:run:" + run)
+        var agents = workbench.agentsIn(current)
+        for (var ag = 0; ag < agents.length; ag++) detailIds.push("sb:agent:" + ag)
+        if (workbench.query.trim() !== "") detailIds.push("sb:share-new")
+      }
+      detailIds.push("back")
+      return detailIds
+    }
+
     return []
   }
 
@@ -378,6 +456,88 @@ PanelWindow {
         binding: true
       }
     }
+
+    if (id.indexOf("sandbox:") === 0) {
+      var sandboxId = id.slice(8)
+      if (sandboxId === "new") {
+        var wantedName = workbench.query.trim()
+        return {
+          label: "Create sandbox \"" + wantedName + "\"",
+          hint: "Fresh home and work, then open a terminal",
+          icon: "＋",
+          sandboxNew: wantedName
+        }
+      }
+      var sandbox = workbench.sandboxByName(sandboxId)
+      if (!sandbox) return null
+      var live = workbench.agentsIn(sandbox)
+      var state = sandbox.running && sandbox.running.length > 0 ? "running" : (sandbox.offline ? "offline" : "online")
+      var extra = []
+      var shareCount = (sandbox.shares || []).length
+      if (shareCount > 0) extra.push(shareCount + (shareCount === 1 ? " share" : " shares"))
+      if (live.length > 0) extra.push(live.length + (live.length === 1 ? " agent" : " agents"))
+      return {
+        label: sandbox.name,
+        value: state,
+        icon: "󰒃",
+        hint: String(sandbox.work || "") + (extra.length > 0 ? "  ·  " + extra.join(" · ") : ""),
+        sandbox: sandbox
+      }
+    }
+
+    if (id === "sb:enter")
+      return { label: "Enter sandbox", hint: "Open a terminal inside " + workbench.sandboxName, icon: "▶", sandboxEnter: true }
+
+    if (id === "sb:net") {
+      var netSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var netOff = netSandbox && netSandbox.offline
+      return {
+        label: "Network",
+        value: netOff ? "off" : "on",
+        hint: "Enter to turn it " + (netOff ? "on" : "off"),
+        icon: "󰖟",
+        sandboxNetwork: true
+      }
+    }
+
+    if (id.indexOf("sb:share:") === 0) {
+      var shareSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var share = shareSandbox ? (shareSandbox.shares || [])[parseInt(id.slice(9), 10)] : null
+      if (!share) return null
+      return {
+        label: "Share " + share.dest,
+        value: share.mode,
+        hint: share.path + "  ·  Enter to unshare",
+        icon: "󰉋",
+        sandboxShare: share
+      }
+    }
+
+    if (id.indexOf("sb:run:") === 0) {
+      var runSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var runInfo = runSandbox ? (runSandbox.running || [])[parseInt(id.slice(7), 10)] : null
+      if (!runInfo) return null
+      return { label: "Running", value: workbench.clockText(runInfo.elapsed), hint: "pid " + runInfo.pid, icon: "▶", sandboxInfo: true }
+    }
+
+    if (id.indexOf("sb:agent:") === 0) {
+      var agentSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var agent = workbench.agentsIn(agentSandbox)[parseInt(id.slice(9), 10)]
+      if (!agent) return null
+      return {
+        label: String(agent.name || agent.id || "agent") + " · " + String(agent.status || ""),
+        value: workbench.clockText(agent.elapsed),
+        hint: String(agent.action || agent.title || "") + (agent.project ? "  ·  " + agent.project : ""),
+        icon: "󰚩",
+        sandboxInfo: true
+      }
+    }
+
+    if (id === "sb:share-new") {
+      var shareTarget = workbench.query.trim()
+      return { label: "Share " + shareTarget, hint: "Mount it read-only in this sandbox", icon: "＋", sandboxNewShare: shareTarget }
+    }
+
     return null
   }
 
@@ -455,6 +615,13 @@ PanelWindow {
   }
 
   function goBack() {
+    if (workbench.page === "sandbox") {
+      workbench.page = "sandboxes"
+      workbench.query = ""
+      workbench.selected = 0
+      if (search.text !== "") search.text = ""
+      return
+    }
     if (workbench.page.indexOf("default-") === 0) {
       workbench.page = "defaults"
       workbench.query = ""
@@ -484,6 +651,47 @@ PanelWindow {
       return
     }
     if (entry.binding) return
+
+    if (entry.sandbox) {
+      workbench.sandboxName = entry.sandbox.name
+      workbench.page = "sandbox"
+      workbench.query = ""
+      workbench.selected = 0
+      if (search.text !== "") search.text = ""
+      return
+    }
+
+    if (entry.sandboxNew) {
+      workbench.visible = false
+      Quickshell.execDetached([Config.platformDir + "/sandbox", "open", entry.sandboxNew])
+      return
+    }
+
+    if (entry.sandboxEnter) {
+      workbench.visible = false
+      Quickshell.execDetached([Config.platformDir + "/sandbox", "open", workbench.sandboxName])
+      return
+    }
+
+    if (entry.sandboxNetwork) {
+      var netTarget = workbench.sandboxByName(workbench.sandboxName)
+      if (netTarget) workbench.runSandbox(["network", workbench.sandboxName, netTarget.offline ? "on" : "off"])
+      return
+    }
+
+    if (entry.sandboxShare) {
+      workbench.runSandbox(["unshare", workbench.sandboxName, entry.sandboxShare.dest])
+      return
+    }
+
+    if (entry.sandboxNewShare) {
+      workbench.runSandbox(["share", workbench.sandboxName, entry.sandboxNewShare])
+      workbench.query = ""
+      if (search.text !== "") search.text = ""
+      return
+    }
+
+    if (entry.sandboxInfo) return
 
     if (entry.action) {
       var action = entry.action
@@ -541,6 +749,27 @@ PanelWindow {
     }
   }
 
+  Process {
+    id: sandboxProc
+    command: [Config.platformDir + "/sandbox", "list", "--json"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          workbench.sandboxes = data && Array.isArray(data.sandboxes) ? data.sandboxes : []
+          workbench.clampSelection()
+        } catch (e) {
+          console.warn("Numen Workbench: invalid sandbox list")
+        }
+      }
+    }
+  }
+
+  Process {
+    id: sandboxExec
+    onExited: workbench.refreshSandboxes()
+  }
+
   IpcHandler {
     target: "workbench"
 
@@ -569,6 +798,14 @@ PanelWindow {
       workbench.group = "shape"
       workbench.page = "defaults"
       workbench.visible = true
+    }
+
+    function openSandboxes(): void {
+      workbench.reset()
+      workbench.group = "ai"
+      workbench.page = "sandboxes"
+      workbench.visible = true
+      workbench.refreshSandboxes()
     }
 
     function openDefaultsSlot(slot: string): void {

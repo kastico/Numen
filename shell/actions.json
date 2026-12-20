@@ -177,6 +177,13 @@
             "sandbox",
             "open"
           ]
+        },
+        {
+          "id": "ai.sandboxes",
+          "label": "Sandboxes",
+          "glyph": "󰒃",
+          "hint": "Pick a sandbox, see shares, network and live agents",
+          "view": "sandboxes"
         }
       ]
     },

@@ -114,6 +114,23 @@ def sandbox():
         assert (root / "home" / "ok").exists(), "sandbox home must be writable"
         assert (root / "work" / "ok").exists(), "sandbox work must be writable"
 
+        def sandbox(*args):
+            return subprocess.run([str(PLATFORM / "sandbox"), *args], env=env,
+                                  capture_output=True, text=True, timeout=30)
+
+        shared = Path(data) / "shared"
+        shared.mkdir()
+        assert sandbox("share", "smoke", str(shared)).returncode == 0, "share failed"
+        shown = json.loads(sandbox("show", "smoke", "--json").stdout)
+        assert shown["shares"] and shown["shares"][0]["mode"] == "ro", "share not recorded"
+        assert isinstance(shown["running"], list), "running must be a list"
+        sandbox("network", "smoke", "off")
+        shown = json.loads(sandbox("show", "smoke", "--json").stdout)
+        assert shown["offline"] is True, "network off not recorded"
+        assert sandbox("unshare", "smoke", str(shared)).returncode == 0, "unshare failed"
+        shown = json.loads(sandbox("show", "smoke", "--json").stdout)
+        assert shown["shares"] == [], "unshare did not drop the mount"
+
 
 def extension_template():
     template = run("extension", "template").stdout.strip()
