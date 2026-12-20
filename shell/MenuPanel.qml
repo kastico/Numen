@@ -9,6 +9,8 @@ PanelWindow {
   id: menu
 
   property var ui
+  property var stack: ["root"]
+  property var keybindings: []
 
   visible: false
   color: "transparent"
@@ -20,7 +22,9 @@ PanelWindow {
   readonly property int cardWidth: Config.value(Config.tokens.menu, "width", 360)
   readonly property int rowHeight: Config.value(Config.tokens.menu, "rowHeight", 42)
   readonly property int fontSize: Config.value(Config.tokens.menu, "fontSize", 15)
-  property var stack: ["root"]
+  readonly property string activeMenu: stack[stack.length - 1]
+  readonly property bool wideMenu: menu.activeMenu === "keybindings"
+  readonly property int maxListHeight: Math.max(240, Math.min(680, menu.height - 160))
 
   readonly property var items: ({
     "applications": { label: "Applications", icon: "󰀻", action: "launcher" },
@@ -29,6 +33,7 @@ PanelWindow {
     "files": { label: "Files", icon: "󰉋", action: "files" },
     "editor": { label: "Editor", icon: "󰏫", action: "editor" },
     "defaults": { label: "Defaults", icon: "󰒓", submenu: ["default-browser", "default-terminal", "default-files", "default-editor"] },
+    "keybindings": { label: "Keybindings", icon: "󰌌", submenu: [] },
     "system": { label: "System", icon: "󰒲", submenu: ["display", "sound", "network", "bluetooth", "notifications", "monitor", "ai"] },
     "power": { label: "Power", icon: "󰐥", submenu: ["lock", "logout", "reboot", "shutdown"] },
 
@@ -52,7 +57,60 @@ PanelWindow {
     "back": { label: "Back", icon: "󰁍", action: "back" }
   })
 
-  readonly property string activeMenu: stack[stack.length - 1]
+  onVisibleChanged: {
+    if (menu.visible) menu.refreshKeybindings()
+  }
+
+  onActiveMenuChanged: flick.contentY = 0
+
+  function refreshKeybindings() {
+    if (!bindProc.running) bindProc.running = true
+  }
+
+  function modText(mask) {
+    var parts = []
+    if (mask & 64) parts.push("SUPER")
+    if (mask & 4) parts.push("CTRL")
+    if (mask & 8) parts.push("ALT")
+    if (mask & 1) parts.push("SHIFT")
+    if (mask & 2) parts.push("CAPS")
+    if (mask & 16) parts.push("MOD2")
+    if (mask & 32) parts.push("MOD3")
+    if (mask & 128) parts.push("MOD5")
+    return parts.join(" + ")
+  }
+
+  function keyText(bind) {
+    var key = String(bind.key || "").trim()
+    if (key !== "") return key
+    var code = Number(bind.keycode || 0)
+    var digits = { 10: "1", 11: "2", 12: "3", 13: "4", 14: "5", 15: "6", 16: "7", 17: "8", 18: "9", 19: "0" }
+    if (digits[code]) return digits[code]
+    if (code > 0) return "code:" + code
+    return ""
+  }
+
+  function parseBindings(raw) {
+    var out = []
+    try {
+      var data = JSON.parse(raw || "[]")
+      for (var i = 0; i < data.length; i++) {
+        var bind = data[i]
+        var key = menu.keyText(bind)
+        var mods = menu.modText(Number(bind.modmask || 0))
+        if (key === "" && mods === "") continue
+        var shortcut = mods !== "" && key !== "" ? mods + " + " + key : (key || mods)
+        var description = String(bind.description || "").trim()
+        out.push({
+          description: description,
+          shortcut: shortcut
+        })
+      }
+    } catch (e) {
+      out = []
+    }
+    return out
+  }
 
   function slotForMenu(name) {
     switch (name) {
@@ -102,7 +160,6 @@ PanelWindow {
       seen[id] = true
       out.push(app)
     }
-    // Keep the current choice visible even if it does not match the heuristic.
     var currentId = Config.apps ? String(Config.apps[slot] || "") : ""
     if (currentId !== "" && !seen[currentId]) {
       var currentApp = DesktopEntries.byId(currentId)
@@ -113,6 +170,17 @@ PanelWindow {
   }
 
   function itemFor(id) {
+    if (id.indexOf("bind:") === 0) {
+      var bind = menu.keybindings[parseInt(id.slice(5), 10)]
+      if (!bind) return null
+      return {
+        label: bind.description !== "" ? bind.description : bind.shortcut,
+        value: bind.description !== "" ? bind.shortcut : "",
+        icon: "󰌌",
+        valueWidth: 150,
+        binding: true
+      }
+    }
     if (id.indexOf("choice:") === 0) {
       var appId = id.slice(7)
       var slot = slotForMenu(menu.activeMenu)
@@ -141,16 +209,23 @@ PanelWindow {
 
   function currentIds() {
     if (menu.activeMenu === "root")
-      return ["applications", "browser", "terminal", "files", "editor", "defaults", "system", "power"]
+      return ["applications", "browser", "terminal", "files", "editor", "defaults", "keybindings", "system", "power"]
 
     if (menu.activeMenu === "defaults")
       return menu.items.defaults.submenu.concat(["back"])
+
+    if (menu.activeMenu === "keybindings") {
+      var bindIds = []
+      for (var i = 0; i < menu.keybindings.length; i++) bindIds.push("bind:" + i)
+      bindIds.push("back")
+      return bindIds
+    }
 
     var slot = menu.slotForMenu(menu.activeMenu)
     if (slot !== "") {
       var ids = []
       var apps = menu.appList(slot)
-      for (var i = 0; i < apps.length; i++) ids.push("choice:" + apps[i].id)
+      for (var j = 0; j < apps.length; j++) ids.push("choice:" + apps[j].id)
       ids.push("back")
       return ids
     }
@@ -169,6 +244,8 @@ PanelWindow {
   function activate(id) {
     var entry = menu.itemFor(id)
     if (!entry) return
+
+    if (entry.binding) return
 
     if (entry.choice) {
       Config.setApp(entry.choice.slot, entry.choice.id)
@@ -207,6 +284,14 @@ PanelWindow {
     }
   }
 
+  Process {
+    id: bindProc
+    command: ["hyprctl", "binds", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: menu.keybindings = menu.parseBindings(text)
+    }
+  }
+
   IpcHandler {
     target: "menu"
 
@@ -236,6 +321,12 @@ PanelWindow {
       menu.stack = ["root", "defaults", "default-" + slot]
     }
 
+    function openKeybindings(): void {
+      menu.visible = true
+      menu.stack = ["root", "keybindings"]
+      menu.refreshKeybindings()
+    }
+
     function setDefault(slot: string, id: string): void {
       if (slot !== "browser" && slot !== "terminal" && slot !== "files" && slot !== "editor") return
       Config.setApp(slot, id)
@@ -260,101 +351,118 @@ PanelWindow {
   PopupCard {
     id: card
     anchors.centerIn: parent
-    width: menu.cardWidth
-    height: column.implicitHeight + card.contentPadding * 2
+    width: menu.wideMenu ? Math.max(menu.cardWidth, 520) : menu.cardWidth
+    height: flick.height + card.contentPadding * 2
 
-    Column {
-      id: column
-      anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: card.contentPadding; leftMargin: card.contentPadding; rightMargin: card.contentPadding }
+    Flickable {
+      id: flick
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.topMargin: card.contentPadding
+      anchors.leftMargin: card.contentPadding
+      anchors.rightMargin: card.contentPadding
+      height: Math.min(list.implicitHeight, menu.maxListHeight)
+      contentWidth: width
+      contentHeight: list.implicitHeight
+      boundsBehavior: Flickable.StopAtBounds
+      flickableDirection: Flickable.VerticalFlick
+      clip: true
 
-      Repeater {
-        model: menu.currentIds()
+      Column {
+        id: list
+        width: flick.width
 
-        Rectangle {
-          id: row
-          required property string modelData
-          readonly property var entry: menu.itemFor(row.modelData)
-          readonly property bool hasSubmenu: row.entry && (row.entry.submenu !== undefined || row.entry.category !== undefined)
-          readonly property bool hasValue: row.entry && row.entry.value !== undefined && row.entry.value !== ""
+        Repeater {
+          model: menu.currentIds()
 
-          width: column.width
-          height: menu.rowHeight
-          radius: Config.value(Config.bar, "chipRadius", 3)
-          color: hover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
+          Rectangle {
+            id: row
+            required property string modelData
+            readonly property var entry: menu.itemFor(row.modelData)
+            readonly property bool hasSubmenu: row.entry && (row.entry.submenu !== undefined || row.entry.category !== undefined)
+            readonly property bool hasValue: row.entry && row.entry.value !== undefined && row.entry.value !== ""
+            readonly property int valueWidth: row.entry && row.entry.valueWidth !== undefined ? row.entry.valueWidth : 112
 
-          Image {
-            visible: row.entry && row.entry.image !== undefined
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: card.rowPadding
-            width: card.iconSize
-            height: card.iconSize
-            source: row.entry && row.entry.image ? row.entry.image : ""
-            sourceSize: Qt.size(card.iconSize, card.iconSize)
-            fillMode: Image.PreserveAspectFit
-          }
+            width: list.width
+            height: menu.rowHeight
+            radius: Config.value(Config.bar, "chipRadius", 3)
+            color: hover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
 
-          Text {
-            visible: !(row.entry && row.entry.image !== undefined)
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: card.rowPadding
-            width: card.iconSize
-            horizontalAlignment: Text.AlignHCenter
-            text: row.entry ? (row.entry.icon || "") : ""
-            color: Config.color("muted", "#9a9a9a")
-            font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: menu.fontSize
-          }
+            Image {
+              visible: row.entry && row.entry.image !== undefined
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.left: parent.left
+              anchors.leftMargin: card.rowPadding
+              width: card.iconSize
+              height: card.iconSize
+              source: row.entry && row.entry.image ? row.entry.image : ""
+              sourceSize: Qt.size(card.iconSize, card.iconSize)
+              fillMode: Image.PreserveAspectFit
+            }
 
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: card.textInset
-            anchors.right: parent.right
-            anchors.rightMargin: card.rowPadding
-              + (row.hasValue ? 118 : 0)
-              + (row.hasSubmenu ? 18 : 0)
-            elide: Text.ElideRight
-            text: row.entry ? (row.entry.label || "") : ""
-            color: row.entry && row.entry.selected
-              ? Config.color("accent", "#f04a32")
-              : Config.color("foreground", "#ffffff")
-            font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: menu.fontSize
-          }
+            Text {
+              visible: !(row.entry && row.entry.image !== undefined)
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.left: parent.left
+              anchors.leftMargin: card.rowPadding
+              width: card.iconSize
+              horizontalAlignment: Text.AlignHCenter
+              text: row.entry ? (row.entry.icon || "") : ""
+              color: Config.color("muted", "#9a9a9a")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: menu.fontSize
+            }
 
-          Text {
-            visible: row.hasValue
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: card.rowPadding + (row.hasSubmenu ? 18 : 0)
-            width: Math.min(implicitWidth, 112)
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideRight
-            text: row.hasValue ? String(row.entry.value) : ""
-            color: Config.color("muted", "#9a9a9a")
-            font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: Math.max(10, menu.fontSize - 3)
-          }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.left: parent.left
+              anchors.leftMargin: card.textInset
+              anchors.right: parent.right
+              anchors.rightMargin: card.rowPadding
+                + (row.hasValue ? row.valueWidth + 6 : 0)
+                + (row.hasSubmenu ? 18 : 0)
+              elide: Text.ElideRight
+              text: row.entry ? (row.entry.label || "") : ""
+              color: row.entry && row.entry.selected
+                ? Config.color("accent", "#f04a32")
+                : Config.color("foreground", "#ffffff")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: menu.fontSize
+            }
 
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: card.rowPadding
-            visible: row.hasSubmenu
-            text: "\u203a"
-            color: Config.color("muted", "#9a9a9a")
-            font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: menu.fontSize + 2
-          }
+            Text {
+              visible: row.hasValue
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.right: parent.right
+              anchors.rightMargin: card.rowPadding + (row.hasSubmenu ? 18 : 0)
+              width: Math.min(implicitWidth, row.valueWidth)
+              horizontalAlignment: Text.AlignRight
+              elide: Text.ElideRight
+              text: row.hasValue ? String(row.entry.value) : ""
+              color: Config.color("muted", "#9a9a9a")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: Math.max(10, menu.fontSize - 3)
+            }
 
-          MouseArea {
-            id: hover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: menu.activate(row.modelData)
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.right: parent.right
+              anchors.rightMargin: card.rowPadding
+              visible: row.hasSubmenu
+              text: "\u203a"
+              color: Config.color("muted", "#9a9a9a")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: menu.fontSize + 2
+            }
+
+            MouseArea {
+              id: hover
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: menu.activate(row.modelData)
+            }
           }
         }
       }
