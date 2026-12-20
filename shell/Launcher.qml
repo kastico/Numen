@@ -20,7 +20,7 @@ PanelWindow {
   function filter(query) {
     var q = query.toLowerCase()
     var all = DesktopEntries.applications.values
-    var max = Config.value(Config.launcher, "maxResults", 8)
+    var max = Config.value(Config.launcher, "maxResults", 9)
     var out = []
     for (var i = 0; i < all.length && out.length < max; i++) {
       var app = all[i]
@@ -75,7 +75,7 @@ PanelWindow {
   PopupCard {
     id: card
     anchors.centerIn: parent
-    width: Config.value(Config.launcher, "width", 640)
+    width: Config.value(Config.launcher, "width", 720)
     height: column.implicitHeight + 16
 
     Column {
@@ -85,7 +85,7 @@ PanelWindow {
 
       Item {
         width: parent.width
-        height: Config.value(Config.launcher, "rowHeight", 34) + 8
+        height: Config.value(Config.launcher, "rowHeight", 40) + 10
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
@@ -105,7 +105,7 @@ PanelWindow {
           anchors.right: parent.right
           color: Config.color("foreground", "#ffffff")
           font.family: Config.value(Config.font, "family", "monospace")
-          font.pixelSize: Config.value(Config.launcher, "fontSize", 14) + 1
+          font.pixelSize: Config.value(Config.launcher, "fontSize", 15) + 1
           onTextChanged: launcher.filter(text)
           Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
@@ -149,7 +149,7 @@ PanelWindow {
           required property int index
 
           width: column.width
-          height: Config.value(Config.launcher, "rowHeight", 34)
+          height: Config.value(Config.launcher, "rowHeight", 40)
           radius: Config.value(Config.bar, "chipRadius", 3)
           color: entry.index === launcher.selected
             ? Config.color("selectedFill", "#14ffffff")
@@ -159,22 +159,22 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.leftMargin: 8
-            width: 18
-            height: 18
-            sourceSize: Qt.size(18, 18)
+            width: 20
+            height: 20
+            sourceSize: Qt.size(20, 20)
             source: Quickshell.iconPath(entry.modelData.icon, "application-x-executable")
           }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 38
+            anchors.leftMargin: 42
             text: entry.modelData.name
             color: entry.index === launcher.selected
               ? Config.color("selectedText", "#f04a32")
               : Config.color("foreground", "#ffffff")
             font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: Config.value(Config.launcher, "fontSize", 14)
+            font.pixelSize: Config.value(Config.launcher, "fontSize", 15)
           }
 
           MouseArea {

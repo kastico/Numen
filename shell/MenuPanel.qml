@@ -15,9 +15,9 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-  readonly property int cardWidth: Config.value(Config.tokens.menu, "width", 300)
-  readonly property int rowHeight: Config.value(Config.tokens.menu, "rowHeight", 36)
-  readonly property int fontSize: Config.value(Config.tokens.menu, "fontSize", 14)
+  readonly property int cardWidth: Config.value(Config.tokens.menu, "width", 360)
+  readonly property int rowHeight: Config.value(Config.tokens.menu, "rowHeight", 42)
+  readonly property int fontSize: Config.value(Config.tokens.menu, "fontSize", 15)
   property var stack: ["root"]
 
   readonly property var items: ({
@@ -115,8 +115,8 @@ PanelWindow {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 14
-            width: 22
+            anchors.leftMargin: 16
+            width: 24
             text: row.entry ? row.entry.icon : ""
             color: Config.color("muted", "#9a9a9a")
             font.family: Config.value(Config.font, "family", "monospace")
@@ -126,7 +126,7 @@ PanelWindow {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 46
+            anchors.leftMargin: 52
             text: row.entry ? row.entry.label : ""
             color: Config.color("foreground", "#ffffff")
             font.family: Config.value(Config.font, "family", "monospace")

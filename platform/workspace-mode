@@ -1,80 +1,174 @@
-#!/bin/sh
+#!/usr/bin/env python3
 # Workspace layout mode adapter: dwindle (tiled), floating, scrolling.
 #   workspace-mode current [workspace-id]
 #   workspace-mode cycle [workspace-id]   -> prints the new mode
 #
-# Uses the desktop's workspace-layout helper when one is available (Omarchy
-# ships omarchy-hyprland-workspace-layout-*), otherwise keeps Numen's own mode
-# file so the bar still cycles visibly.
-set -u
+# Modes are remembered per workspace under
+# $XDG_STATE_HOME/numen/workspace-modes/<id>.json. Floating is applied to the
+# workspace's windows (those we floated are restored when leaving floating);
+# scrolling/dwindle use Hyprland's per-workspace layout rule.
 
-action=${1:-current}
-ws=${2:-}
+import json
+import os
+import subprocess
+import sys
 
-helper_current=""
-helper_toggle=""
-if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then
-  helper_current=$(command -v omarchy-hyprland-workspace-layout-current)
-  helper_toggle=$(command -v omarchy-hyprland-workspace-layout-toggle 2>/dev/null || true)
-elif [ -n "${OMARCHY_PATH:-}" ] && [ -x "$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-current" ]; then
-  helper_current="$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-current"
-  [ -x "$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-toggle" ] \
-    && helper_toggle="$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-toggle"
-fi
-helper_dir=""
-[ -n "$helper_current" ] && helper_dir=$(dirname "$helper_current")
 
-if [ -z "$ws" ]; then
-  ws=$(hyprctl activeworkspace -j 2>/dev/null | sed -n 's/.*"id": *\([0-9][0-9]*\).*/\1/p' | head -n 1)
-fi
-ws=${ws:-0}
+def hyprctl(*args):
+    try:
+        return subprocess.run(
+            ["hyprctl", *args],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        ).stdout
+    except Exception:
+        return ""
 
-state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/numen/workspace-modes"
-mode_file="$state_dir/$ws.mode"
 
-valid_mode() {
-  case "$1" in
-    dwindle|floating|scrolling) printf '%s\n' "$1" ;;
-    *) printf 'dwindle\n' ;;
-  esac
-}
+def eval_lua(code):
+    hyprctl("eval", code)
 
-current_mode() {
-  if [ -n "$helper_current" ]; then
-    mode=$(PATH="$helper_dir:$PATH" "$helper_current" ${ws:+$ws} 2>/dev/null | head -n 1 | tr -d '\r\n')
-    [ -n "$mode" ] && { valid_mode "$mode"; return; }
-  fi
-  if [ -r "$mode_file" ]; then
-    valid_mode "$(tr -d '\r\n' < "$mode_file")"
-    return
-  fi
-  printf 'dwindle\n'
-}
 
-case "$action" in
-  current)
-    current_mode
-    ;;
-  cycle)
-    if [ -n "$helper_toggle" ]; then
-      PATH="$helper_dir:$PATH" "$helper_toggle" next >/dev/null 2>&1 || true
-      current_mode
-      exit 0
-    fi
-    # shortcut: fallback records the mode but only a layout helper applies the
-    # actual window layout; add a Hyprland apply path when no helper is present.
-    mode=$(current_mode)
-    case "$mode" in
-      dwindle) mode=floating ;;
-      floating) mode=scrolling ;;
-      *) mode=dwindle ;;
-    esac
-    mkdir -p "$state_dir" 2>/dev/null
-    printf '%s\n' "$mode" > "$mode_file" 2>/dev/null || true
-    printf '%s\n' "$mode"
-    ;;
-  *)
-    echo "usage: workspace-mode current [id] | cycle [id]" >&2
-    exit 2
-    ;;
-esac
+def active_workspace_id():
+    try:
+        data = json.loads(hyprctl("activeworkspace", "-j") or "{}")
+        return int(data.get("id", 0))
+    except Exception:
+        return 0
+
+
+def workspace_clients(ws):
+    try:
+        clients = json.loads(hyprctl("clients", "-j") or "[]")
+    except Exception:
+        clients = []
+    out = []
+    for c in clients:
+        try:
+            if int(c.get("workspace", {}).get("id", -1)) == ws:
+                out.append(c)
+        except Exception:
+            pass
+    return out
+
+
+def workspace_tiled_layout(ws):
+    try:
+        spaces = json.loads(hyprctl("workspaces", "-j") or "[]")
+    except Exception:
+        spaces = []
+    for space in spaces:
+        try:
+            if int(space.get("id", -1)) == ws:
+                return str(space.get("tiledLayout") or "dwindle")
+        except Exception:
+            pass
+    return "dwindle"
+
+
+def state_path(ws):
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.path.join(state_home, "numen", "workspace-modes", "%s.json" % ws)
+
+
+def load_state(ws):
+    try:
+        with open(state_path(ws), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            mode = data.get("mode")
+            if mode in ("dwindle", "floating", "scrolling"):
+                return {"mode": mode, "floated": list(data.get("floated") or [])}
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
+
+
+def save_state(ws, mode, floated=None):
+    path = state_path(ws)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        payload = {"mode": mode, "floated": list(floated or [])}
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def current_mode(ws):
+    state = load_state(ws)
+    if state:
+        return state
+    layout = workspace_tiled_layout(ws)
+    mode = "scrolling" if layout == "scrolling" else "dwindle"
+    return {"mode": mode, "floated": []}
+
+
+def restore_floating(ws, state):
+    floated = state.get("floated") or []
+    if not floated:
+        return
+    addrs = ",".join('"%s"' % a.replace('"', "") for a in floated)
+    eval_lua(
+        'for _, addr in ipairs({%s}) do '
+        'local w = hl.get_window("address:" .. addr); '
+        'if w then hl.dispatch(hl.dsp.window.float({ action = "off", window = w })) end '
+        'end' % addrs
+    )
+
+
+def apply_mode(ws, next_mode, state):
+    # Leaving floating: put back only the windows this mode floated.
+    if next_mode != "floating" and state.get("mode") == "floating":
+        restore_floating(ws, state)
+    if next_mode in ("dwindle", "floating"):
+        eval_lua('hl.workspace_rule({ workspace = "%s", layout = "dwindle" })' % ws)
+    elif next_mode == "scrolling":
+        eval_lua('hl.workspace_rule({ workspace = "%s", layout = "scrolling" })' % ws)
+
+    floated = []
+    if next_mode == "floating":
+        floated = [
+            c.get("address") for c in workspace_clients(ws)
+            if c.get("address") and not c.get("floating")
+        ]
+        addrs = ",".join('"%s"' % a.replace('"', "") for a in floated)
+        if addrs:
+            eval_lua(
+                'for _, addr in ipairs({%s}) do '
+                'local w = hl.get_window("address:" .. addr); '
+                'if w then hl.dispatch(hl.dsp.window.float({ action = "on", window = w })) end '
+                'end' % addrs
+            )
+    save_state(ws, next_mode, floated)
+    return next_mode
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else "current"
+    ws = int(sys.argv[2]) if len(sys.argv) > 2 and str(sys.argv[2]).isdigit() else active_workspace_id()
+    if ws <= 0:
+        print("dwindle")
+        return 0
+
+    if action == "current":
+        print(current_mode(ws)["mode"])
+        return 0
+
+    if action == "cycle":
+        state = current_mode(ws)
+        order = ["dwindle", "floating", "scrolling"]
+        mode = state["mode"]
+        next_mode = order[(order.index(mode) + 1) % len(order)] if mode in order else "dwindle"
+        print(apply_mode(ws, next_mode, state))
+        return 0
+
+    print("usage: workspace-mode current [id] | cycle [id]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
