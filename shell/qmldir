@@ -22,3 +22,6 @@ WidgetHost 1.0 WidgetHost.qml
 WidgetRow 1.0 WidgetRow.qml
 QueryLine 1.0 QueryLine.qml
 AppTile 1.0 AppTile.qml
+QueryBox 1.0 QueryBox.qml
+WorkbenchRow 1.0 WorkbenchRow.qml
+ResultList 1.0 ResultList.qml

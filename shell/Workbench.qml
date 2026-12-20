@@ -74,7 +74,13 @@ PanelWindow {
   }
 
   readonly property var visibleIds: filteredIds()
+  readonly property var current: workbench.visibleIds.length > 0
+    ? workbench.itemFor(workbench.visibleIds[Math.max(0, Math.min(workbench.selected, workbench.visibleIds.length - 1))])
+    : null
   readonly property bool isDetail: workbench.page.indexOf("settings-") === 0
+  readonly property var layouts: ["Rail", "Tabs", "Split", "Ledger", "Cards"]
+  property string layoutName: Config.value(Config.tokens.workbench || ({}), "layout", "Rail")
+  property var listView: null
 
   onVisibleChanged: {
     if (workbench.visible) {
@@ -93,7 +99,7 @@ PanelWindow {
     workbench.selected = 0
     workbench.query = ""
     if (search.text !== "") search.text = ""
-    rightFlick.contentY = 0
+    if (workbench.listView) workbench.listView.contentY = 0
     if (workbench.visible) Qt.callLater(function() {
       if (workbench.isDetail) settingsDetail.forceActiveFocus()
       else search.forceActiveFocus()
@@ -403,11 +409,12 @@ PanelWindow {
   }
 
   function ensureSelectedVisible() {
-    var row = workbench.visibleIds.length ? rightList.childAt(0, workbench.selected * workbench.rowHeight) : null
+    var flick = workbench.listView
+    if (!flick) return
     var y = workbench.selected * workbench.rowHeight
-    if (y < rightFlick.contentY) rightFlick.contentY = y
-    else if (y + workbench.rowHeight > rightFlick.contentY + rightFlick.height)
-      rightFlick.contentY = Math.min(rightFlick.contentHeight - rightFlick.height, y + workbench.rowHeight - rightFlick.height)
+    if (y < flick.contentY) flick.contentY = y
+    else if (y + workbench.rowHeight > flick.contentY + flick.height)
+      flick.contentY = Math.min(flick.contentHeight - flick.height, y + workbench.rowHeight - flick.height)
   }
 
   function activateSelected() {
@@ -424,6 +431,18 @@ PanelWindow {
     workbench.setGroup(list[index].id)
   }
 
+  function setLayout(name) {
+    var wanted = String(name || "").toLowerCase()
+    for (var i = 0; i < workbench.layouts.length; i++)
+      if (workbench.layouts[i].toLowerCase() === wanted) workbench.layoutName = workbench.layouts[i]
+  }
+
+  function stepLayout(delta) {
+    var index = workbench.layouts.indexOf(workbench.layoutName)
+    var count = workbench.layouts.length
+    workbench.layoutName = workbench.layouts[(index + delta + count) % count]
+  }
+
   function setGroup(id) {
     workbench.group = id
     workbench.page = ""
@@ -431,7 +450,7 @@ PanelWindow {
     workbench.devToolsFilter = ""
     workbench.selected = 0
     if (search.text !== "") search.text = ""
-    rightFlick.contentY = 0
+    if (workbench.listView) workbench.listView.contentY = 0
   }
 
   function goBack() {
@@ -582,6 +601,8 @@ PanelWindow {
       workbench.visible = true
     }
 
+    function layout(name: string): void { workbench.setLayout(name) }
+    function nextLayout(): void { workbench.stepLayout(1) }
     function setDefault(slot: string, id: string): void {
       if (slot !== "browser" && slot !== "terminal" && slot !== "files" && slot !== "editor") return
       Config.setApp(slot, id)
@@ -601,12 +622,50 @@ PanelWindow {
     workbench.devToolsFilter = ""
     workbench.selected = 0
     if (search.text !== "") search.text = ""
-    rightFlick.contentY = 0
+    if (workbench.listView) workbench.listView.contentY = 0
   }
 
   MouseArea {
     anchors.fill: parent
     onClicked: workbench.visible = false
+  }
+
+  // Invisible, but it owns every keystroke. The layouts only draw the query.
+  TextInput {
+    id: search
+    width: 1
+    height: 1
+    opacity: 0
+    onTextChanged: {
+      workbench.query = text
+      workbench.selected = 0
+      if (workbench.listView) workbench.listView.contentY = 0
+    }
+    Keys.onPressed: function(event) {
+      if (event.key === Qt.Key_Escape) {
+        workbench.goBack()
+        event.accepted = true
+      } else if (event.key === Qt.Key_Down) {
+        workbench.moveSelection(1)
+        event.accepted = true
+      } else if (event.key === Qt.Key_Up) {
+        workbench.moveSelection(-1)
+        event.accepted = true
+      } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+        workbench.activateSelected()
+        event.accepted = true
+      } else if (event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier)) {
+        workbench.stepLayout((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
+        event.accepted = true
+      } else if (event.key === Qt.Key_Tab) {
+        workbench.nextGroup((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
+        event.accepted = true
+      } else if ((event.modifiers & Qt.ControlModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+        var idx = event.key - Qt.Key_1
+        if (idx < workbench.groups.length) workbench.setGroup(workbench.groups[idx].id)
+        event.accepted = true
+      }
+    }
   }
 
   PopupCard {
@@ -617,400 +676,32 @@ PanelWindow {
     y: workbench.anchorY >= 0
       ? Math.min(parent.height - height - 8, workbench.anchorY + 6)
       : (parent.height - height) / 2
-    width: workbench.cardWidth
-    height: main.height + card.contentPadding * 2
+    width: body.item && body.item.preferredWidth ? body.item.preferredWidth : workbench.cardWidth
+    height: content.implicitHeight + card.contentPadding * 2
 
-    Item {
-      id: main
+    Column {
+      id: content
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.topMargin: card.contentPadding
       anchors.leftMargin: card.contentPadding
       anchors.rightMargin: card.contentPadding
-      height: Math.max(sidebar.implicitHeight, rightColumn.implicitHeight)
 
-      // Left rail: intent groups
-      Column {
-        id: sidebar
-        anchors.top: parent.top
-        anchors.left: parent.left
-        width: workbench.sidebarWidth
-        spacing: 2
-
-        Item {
-          width: parent.width
-          height: 46
-
-          Row {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: card.rowPadding
-            spacing: 8
-
-            NumenMark { width: 14; height: 14; size: 14; color: Config.color("accent", "#f04a32") }
-
-            Text {
-              anchors.verticalCenter: parent.verticalCenter
-              text: "NUMEN"
-              color: Config.color("accent", "#f04a32")
-              font.family: Config.value(Config.font, "display", "DejaVu Serif")
-              font.pixelSize: 13
-              font.letterSpacing: 2
-            }
-          }
-        }
-
-        Repeater {
-          model: workbench.railGroups
-
-          Rectangle {
-            id: groupRow
-            required property var modelData
-            readonly property bool current: workbench.group === groupRow.modelData.id
-
-            width: sidebar.width
-            height: 40
-            radius: 2
-            color: groupHover.containsMouse && !groupRow.current
-              ? Config.color("hoverFill", "#14e6dfd1")
-              : (groupRow.current ? Config.color("selectedFill", "#26f04a32") : "transparent")
-
-            Rectangle {
-              visible: groupRow.current
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-              width: 2
-              height: 22
-              color: Config.color("accent", "#f04a32")
-            }
-
-            Text {
-              anchors.verticalCenter: parent.verticalCenter
-              anchors.left: parent.left
-              anchors.leftMargin: card.rowPadding + 4
-              width: card.iconSize
-              horizontalAlignment: Text.AlignHCenter
-              text: groupRow.modelData.glyph || ""
-              color: groupRow.current ? Config.color("accent", "#f04a32") : Config.color("muted", "#8b918f")
-              font.family: Config.value(Config.font, "family", "monospace")
-              font.pixelSize: 15
-            }
-
-            Text {
-              anchors.verticalCenter: parent.verticalCenter
-              anchors.left: parent.left
-              anchors.leftMargin: card.textInset + 2
-              text: groupRow.modelData.label || ""
-              color: groupRow.current ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f")
-              font.family: Config.value(Config.font, "display", "DejaVu Serif")
-              font.pixelSize: 15
-            }
-
-            MouseArea {
-              id: groupHover
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: workbench.setGroup(groupRow.modelData.id)
-            }
-          }
-        }
-
-        Item { width: parent.width; height: 20 }
-
-        Text {
-          width: parent.width - card.rowPadding * 2
-          anchors.left: parent.left
-          anchors.leftMargin: card.rowPadding
-          wrapMode: Text.WordWrap
-          text: "Type to filter · Tab groups · Ctrl+1–9 jumps · Enter acts · Esc backs out."
-          color: Config.color("muted", "#8b918f")
-          font.family: Config.value(Config.font, "family", "monospace")
-          font.pixelSize: 9
-          opacity: 0.7
-        }
+      Loader {
+        id: body
+        width: parent.width
+        height: item ? item.implicitHeight : 0
+        visible: !workbench.isDetail
+        source: "workbench/" + workbench.layoutName + ".qml"
+        onLoaded: if (item) item.host = workbench
       }
 
-      Rectangle {
-        id: mainDivider
-        anchors.top: parent.top
-        anchors.left: sidebar.right
-        width: 1
-        height: parent.height
-        color: Config.color("border", "#2a3035")
-      }
-
-      Column {
-        id: rightColumn
-        anchors.top: parent.top
-        anchors.left: mainDivider.right
-        anchors.leftMargin: 20
-        width: parent.width - sidebar.width - 1 - 20
-        spacing: 10
-
-        Row {
-          width: parent.width
-          spacing: 12
-
-          Column {
-            width: parent.width
-            spacing: 2
-
-            Text {
-              text: workbench.pageTitle
-              color: Config.color("foreground", "#e6dfd1")
-              font.family: Config.value(Config.font, "display", "DejaVu Serif")
-              font.pixelSize: 20
-            }
-
-            Text {
-              text: workbench.pageHint
-              color: Config.color("muted", "#8b918f")
-              font.family: Config.value(Config.font, "family", "monospace")
-              font.pixelSize: 11
-            }
-          }
-        }
-
-        Rectangle {
-          visible: !workbench.isDetail
-          width: parent.width
-          height: 34
-          radius: 2
-          color: Config.color("surface", "#171d21")
-          border.width: 1
-          border.color: search.activeFocus ? Config.color("accent", "#f04a32") : Config.color("border", "#2a3035")
-
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            text: "󰍉"
-            color: Config.color("muted", "#8b918f")
-            font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: 13
-          }
-
-          TextInput {
-            id: search
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: 34
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            color: Config.color("foreground", "#e6dfd1")
-            selectionColor: Config.color("accent", "#f04a32")
-            font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: 13
-            onTextChanged: {
-              workbench.query = text
-              workbench.selected = 0
-              rightFlick.contentY = 0
-            }
-            Keys.onPressed: function(event) {
-              if (event.key === Qt.Key_Escape) {
-                workbench.goBack()
-                event.accepted = true
-              } else if (event.key === Qt.Key_Down) {
-                workbench.moveSelection(1)
-                event.accepted = true
-              } else if (event.key === Qt.Key_Up) {
-                workbench.moveSelection(-1)
-                event.accepted = true
-              } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                workbench.activateSelected()
-                event.accepted = true
-              } else if (event.key === Qt.Key_Tab) {
-                workbench.nextGroup((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
-                event.accepted = true
-              } else if ((event.modifiers & Qt.ControlModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
-                var idx = event.key - Qt.Key_1
-                if (idx < workbench.groups.length) workbench.setGroup(workbench.groups[idx].id)
-                event.accepted = true
-              }
-            }
-
-            Text {
-              visible: search.text === ""
-              anchors.verticalCenter: parent.verticalCenter
-              text: "Search " + workbench.pageTitle.toLowerCase() + "…"
-              color: Config.color("muted", "#8b918f")
-              font: search.font
-            }
-          }
-        }
-
-        Item {
-          visible: !workbench.isDetail
-          width: parent.width
-          height: 1
-
-          Rectangle {
-            anchors.fill: parent
-            color: Config.color("border", "#2a3035")
-          }
-        }
-
-        Flickable {
-          id: rightFlick
-          visible: !workbench.isDetail
-          width: parent.width
-          height: Math.min(rightList.implicitHeight, workbench.maxListHeight)
-          contentWidth: width
-          contentHeight: rightList.implicitHeight
-          boundsBehavior: Flickable.StopAtBounds
-          flickableDirection: Flickable.VerticalFlick
-          clip: true
-
-          Column {
-            id: rightList
-            width: rightFlick.width
-
-            Repeater {
-              model: workbench.visibleIds
-
-              Rectangle {
-                id: row
-                required property string modelData
-                required property int index
-                readonly property var entry: workbench.itemFor(row.modelData)
-                readonly property bool isSelected: row.index === workbench.selected
-                readonly property bool hasSubmenu: row.entry && (row.entry.group || row.entry.action && row.entry.action.view !== undefined || row.entry.category !== undefined)
-                readonly property bool hasValue: row.entry && row.entry.value !== undefined && row.entry.value !== ""
-                readonly property int valueWidth: row.entry && row.entry.valueWidth !== undefined ? row.entry.valueWidth : 112
-
-                width: rightList.width
-                height: row.entry && row.entry.group ? 30 : workbench.rowHeight
-                radius: 2
-                color: rowHover.containsMouse
-                  ? (row.isSelected ? Config.color("selectedFill", "#26f04a32") : Config.color("hoverFill", "#14e6dfd1"))
-                  : (row.isSelected ? Config.color("selectedFill", "#26f04a32") : "transparent")
-
-                Rectangle {
-                  visible: row.isSelected
-                  anchors.left: parent.left
-                  anchors.verticalCenter: parent.verticalCenter
-                  width: 2
-                  height: parent.height - 10
-                  color: Config.color("accent", "#f04a32")
-                }
-
-                Image {
-                  visible: row.entry && row.entry.image !== undefined
-                  anchors.verticalCenter: parent.verticalCenter
-                  anchors.left: parent.left
-                  anchors.leftMargin: card.rowPadding
-                  width: card.iconSize
-                  height: card.iconSize
-                  source: row.entry && row.entry.image ? row.entry.image : ""
-                  sourceSize: Qt.size(card.iconSize, card.iconSize)
-                  fillMode: Image.PreserveAspectFit
-                }
-
-                Text {
-                  visible: !(row.entry && row.entry.image !== undefined)
-                  anchors.verticalCenter: parent.verticalCenter
-                  anchors.left: parent.left
-                  anchors.leftMargin: card.rowPadding
-                  width: card.iconSize
-                  horizontalAlignment: Text.AlignHCenter
-                  text: row.entry ? (row.entry.icon || "") : ""
-                  color: row.isSelected ? Config.color("accent", "#f04a32") : Config.color("muted", "#8b918f")
-                  font.family: Config.value(Config.font, "family", "monospace")
-                  font.pixelSize: workbench.fontSize
-                }
-
-                Column {
-                  anchors.verticalCenter: parent.verticalCenter
-                  anchors.left: parent.left
-                  anchors.leftMargin: card.textInset
-                  anchors.right: parent.right
-                  anchors.rightMargin: card.rowPadding
-                    + (row.hasValue ? row.valueWidth + 6 : 0)
-                    + (row.hasSubmenu ? 18 : 0)
-                  spacing: 1
-
-                  Text {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: row.entry ? (row.entry.label || "") : ""
-                    color: row.entry && (row.entry.group || row.entry.selected)
-                      ? Config.color("accent", "#f04a32")
-                      : Config.color("foreground", "#e6dfd1")
-                    font.family: Config.value(Config.font, "family", "monospace")
-                    font.pixelSize: row.entry && row.entry.group ? workbench.fontSize - 2 : workbench.fontSize
-                    font.bold: row.entry && row.entry.group === true
-                  }
-
-                  Text {
-                    width: parent.width
-                    visible: row.entry && row.entry.hint !== undefined && row.entry.hint !== ""
-                    elide: Text.ElideRight
-                    text: row.entry && row.entry.hint ? row.entry.hint : ""
-                    color: Config.color("muted", "#8b918f")
-                    font.family: Config.value(Config.font, "family", "monospace")
-                    font.pixelSize: Math.max(10, workbench.fontSize - 4)
-                  }
-                }
-
-                Text {
-                  visible: row.hasValue
-                  anchors.verticalCenter: parent.verticalCenter
-                  anchors.right: parent.right
-                  anchors.rightMargin: card.rowPadding + (row.hasSubmenu ? 18 : 0)
-                  width: Math.min(implicitWidth, row.valueWidth)
-                  horizontalAlignment: Text.AlignRight
-                  elide: Text.ElideRight
-                  text: row.hasValue ? String(row.entry.value) : ""
-                  color: Config.color("muted", "#8b918f")
-                  font.family: Config.value(Config.font, "family", "monospace")
-                  font.pixelSize: Math.max(10, workbench.fontSize - 3)
-                }
-
-                Text {
-                  anchors.verticalCenter: parent.verticalCenter
-                  anchors.right: parent.right
-                  anchors.rightMargin: card.rowPadding
-                  visible: row.hasSubmenu
-                  text: "›"
-                  color: Config.color("muted", "#8b918f")
-                  font.family: Config.value(Config.font, "family", "monospace")
-                  font.pixelSize: workbench.fontSize + 2
-                }
-
-                MouseArea {
-                  id: rowHover
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: {
-                    workbench.selected = row.index
-                    workbench.activate(row.modelData)
-                  }
-                }
-              }
-            }
-
-            Text {
-              visible: workbench.visibleIds.length === 0
-              width: rightList.width
-              height: 64
-              verticalAlignment: Text.AlignVCenter
-              horizontalAlignment: Text.AlignHCenter
-              text: workbench.query !== "" ? "No matches" : "Nothing here"
-              color: Config.color("muted", "#8b918f")
-              font.family: Config.value(Config.font, "family", "monospace")
-              font.pixelSize: 12
-            }
-          }
-        }
-
-        SettingsDetail {
-          id: settingsDetail
-          visible: workbench.isDetail
-          workbench: workbench
-        }
+      SettingsDetail {
+        id: settingsDetail
+        width: parent.width
+        visible: workbench.isDetail
+        workbench: workbench
       }
     }
   }
