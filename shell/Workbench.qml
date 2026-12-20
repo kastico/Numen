@@ -207,6 +207,10 @@ PanelWindow {
     for (var i = 0; i < list.length; i++) {
       var agent = list[i]
       if (!agent) continue
+      if (String(agent.sandbox || "") === String(sandbox.name || "")) {
+        out.push(agent)
+        continue
+      }
       var cwd = String(agent.cwd || "")
       for (var r = 0; r < roots.length; r++) {
         var root = roots[r].replace(/\/$/, "")
@@ -381,6 +385,12 @@ PanelWindow {
       if (current) {
         detailIds.push("sb:enter")
         detailIds.push("sb:net")
+        detailIds.push("sb:access")
+        detailIds.push("sb:writable")
+        detailIds.push("sb:readonly")
+        detailIds.push("sb:hidden")
+        var installed = current.installed || []
+        for (var inst = 0; inst < installed.length; inst++) detailIds.push("sb:installed:" + inst)
         var shares = current.shares || []
         for (var d = 0; d < shares.length; d++) detailIds.push("sb:share:" + d)
         var runs = current.running || []
@@ -475,6 +485,10 @@ PanelWindow {
       var extra = []
       var shareCount = (sandbox.shares || []).length
       if (shareCount > 0) extra.push(shareCount + (shareCount === 1 ? " share" : " shares"))
+      var toolCount = 0
+      var toolGroups = sandbox.installed || []
+      for (var tg = 0; tg < toolGroups.length; tg++) toolCount += (toolGroups[tg].items || []).length
+      if (toolCount > 0) extra.push(toolCount + (toolCount === 1 ? " tool" : " tools"))
       if (live.length > 0) extra.push(live.length + (live.length === 1 ? " agent" : " agents"))
       return {
         label: sandbox.name,
@@ -497,6 +511,58 @@ PanelWindow {
         hint: "Enter to turn it " + (netOff ? "on" : "off"),
         icon: "󰖟",
         sandboxNetwork: true
+      }
+    }
+
+    if (id === "sb:access") {
+      var accessSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var access = accessSandbox ? accessSandbox.permissions : null
+      if (!access) return null
+      return {
+        label: "Access",
+        value: "uid " + access.uid,
+        hint: String(access.user || "") + " · no capabilities · not root",
+        icon: "󰌾",
+        sandboxInfo: true
+      }
+    }
+
+    if (id === "sb:writable" || id === "sb:readonly") {
+      var permSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var perms = permSandbox ? permSandbox.permissions : null
+      if (!perms) return null
+      var paths = id === "sb:writable" ? (perms.writable || []) : (perms.readonly || [])
+      return {
+        label: id === "sb:writable" ? "Writable" : "Read-only",
+        value: String(paths.length),
+        hint: paths.join(", "),
+        icon: id === "sb:writable" ? "󰏫" : "󰈈",
+        sandboxInfo: true
+      }
+    }
+
+    if (id === "sb:hidden") {
+      var hiddenSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var hidden = hiddenSandbox && hiddenSandbox.permissions ? (hiddenSandbox.permissions.hidden || []) : []
+      return {
+        label: "Host",
+        value: "hidden",
+        hint: "home replaced · " + hidden.join(", ") + " hidden",
+        icon: "󰒃",
+        sandboxInfo: true
+      }
+    }
+
+    if (id.indexOf("sb:installed:") === 0) {
+      var toolSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var group = toolSandbox ? (toolSandbox.installed || [])[parseInt(id.slice(13), 10)] : null
+      if (!group) return null
+      return {
+        label: "Installed · " + String(group.kind || ""),
+        value: String((group.items || []).length),
+        hint: (group.items || []).join(", "),
+        icon: "󰏗",
+        sandboxInfo: true
       }
     }
 

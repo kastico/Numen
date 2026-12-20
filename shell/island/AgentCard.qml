@@ -112,6 +112,24 @@ Rectangle {
         }
       }
 
+      Rectangle {
+        Layout.preferredHeight: 16
+        Layout.preferredWidth: sandboxChip.implicitWidth + 10
+        radius: 4
+        visible: String(card.agent.sandbox || "") !== ""
+        color: Qt.rgba(Config.color("accent", "#f04a32").r, Config.color("accent", "#f04a32").g, Config.color("accent", "#f04a32").b, 0.12)
+
+        Text {
+          id: sandboxChip
+          anchors.centerIn: parent
+          text: "󰒃 " + (card.agent.sandbox || "")
+          color: Config.color("accent", "#f04a32")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 9
+          font.bold: true
+        }
+      }
+
       Text {
         Layout.fillWidth: true
         Layout.minimumWidth: 0

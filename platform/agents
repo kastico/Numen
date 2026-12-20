@@ -3,7 +3,7 @@
 # {"agents":[{"id":"pi","name":"Pi","pid":123,"state":"running","status":"working",
 #   "elapsed":42,"started":1700000000,"project":"Numen","cwd":"/...",
 #   "title":"...","prompt":"...","action":"Read AGENTS.md","model":"...",
-#   "windowPid":456}]}
+#   "sandbox":"myproj","windowPid":456}]}
 #
 # Session details are best-effort and read-only: pi reads its JSONL session
 # files, OpenCode reads its local SQLite database. Agents without a known
@@ -91,6 +91,23 @@ def ancestors(pid, procs):
         if pid <= 1:
             break
     return out
+
+
+def sandbox_of(pid, procs):
+    # A sandboxed agent has a bwrap ancestor whose argv mounts
+    # <sandboxes>/<name>/home; cwd alone cannot tell because --work maps a
+    # host project path.
+    root = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"),
+                        "numen", "sandboxes") + os.sep
+    for ancestor in ancestors(pid, procs):
+        for arg in procs[ancestor]["args"]:
+            at = arg.find(root)
+            if at < 0:
+                continue
+            name = arg[at + len(root):].split(os.sep, 1)[0]
+            if name:
+                return name
+    return ""
 
 
 def hypr_window_pids():
@@ -511,6 +528,7 @@ def main():
             "started": int(detail.get("started") or started),
             "project": basename(cwd),
             "cwd": cwd,
+            "sandbox": sandbox_of(pid, procs),
             "title": detail.get("title", ""),
             "prompt": detail.get("prompt", ""),
             "action": detail.get("action", ""),

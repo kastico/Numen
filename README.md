@@ -257,7 +257,10 @@ saved in the sandbox's `meta.json`, so the next run keeps them. Environment
 variables (API keys included) are inherited.
 
 The Workbench **Sandboxes** row lists every sandbox with its network state,
-shares and running agents; Enter opens it, and typing a name creates one.
+installed tools, shares and running agents; Enter opens a detail page with what
+it can write and read, what is hidden, the network toggle, every share and any
+live agent inside. Typing a name creates one. Sandboxed agent sessions also get
+a sandbox chip in the Island's Agents page.
 
 The **AI Sandbox** row in the Workbench AI group opens a sandboxed terminal, and
 Bubblewrap can be installed from **Settings → Dev Tools**.

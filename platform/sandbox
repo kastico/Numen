@@ -263,6 +263,59 @@ def running(name):
     return [{"pid": item["pid"], "elapsed": item["elapsed"]} for item in found if item["ppid"] not in pids]
 
 
+def installed(name):
+    # What lives in the sandbox home: tools installed by the agent itself.
+    home = ensure_sandbox(name) / "home"
+    found = {}
+
+    def add(kind, item):
+        bucket = found.setdefault(kind, [])
+        if item and item not in bucket:
+            bucket.append(item)
+
+    for executable in sorted((home / ".local/bin").glob("*")):
+        if executable.is_file() and os.access(executable, os.X_OK):
+            add("bin", executable.name)
+    for tool in sorted((home / ".local/share/uv/tools").glob("*")):
+        if tool.is_dir():
+            add("uv", tool.name)
+    for site in sorted((home / ".local/lib").glob("python*/site-packages")):
+        for dist in sorted(site.glob("*.dist-info")):
+            add("pip", dist.name.rsplit("-", 1)[0])
+    for modules in (home / ".local/share/npm/lib/node_modules",
+                    home / ".npm-global/lib/node_modules",
+                    home / ".local/lib/node_modules"):
+        for package in sorted(modules.glob("*")):
+            if package.is_dir() and not package.name.startswith("."):
+                add("npm", package.name)
+    for executable in sorted((home / ".cargo/bin").glob("*")):
+        if executable.is_file():
+            add("cargo", executable.name)
+    for executable in sorted((home / ".bun/bin").glob("*")):
+        if executable.is_file():
+            add("bun", executable.name)
+    for version in sorted((home / ".nvm/versions/node").glob("*")):
+        if version.is_dir():
+            add("node", version.name)
+    return [{"kind": kind, "items": items} for kind, items in sorted(found.items())]
+
+
+def permissions(name, meta):
+    root = ensure_sandbox(name)
+    return {
+        "user": os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name,
+        "uid": os.getuid(),
+        "writable": [str(root / "home"), str(work_path(name, meta))]
+            + [share["dest"] for share in meta["shares"] if share["mode"] == "rw"],
+        "readonly": ["/usr", "/etc"]
+            + [share["dest"] for share in meta["shares"] if share["mode"] == "ro"],
+        "ephemeral": ["/tmp", "/run"],
+        "hidden": ["host home", "/run", "display", "dbus", "ssh agent"],
+        "network": not meta["offline"],
+        "capabilities": [],
+    }
+
+
 def entry(name):
     meta = load_meta(name)
     root = sandbox_path(name)
@@ -274,6 +327,8 @@ def entry(name):
         "offline": meta["offline"],
         "network": not meta["offline"],
         "shares": meta["shares"],
+        "permissions": permissions(name, meta),
+        "installed": installed(name),
         "running": running(name),
     }
 
@@ -306,6 +361,13 @@ def show_sandbox(name, as_json):
     print("home    " + data["home"])
     print("work    " + data["work"])
     print("network " + ("off" if data["offline"] else "on"))
+    access = data["permissions"]
+    print("access  %s (uid %d), no capabilities" % (access["user"], access["uid"]))
+    print("write   " + ", ".join(access["writable"]))
+    print("read    " + ", ".join(access["readonly"]))
+    print("hidden  " + ", ".join(access["hidden"]))
+    for group in data["installed"]:
+        print("tools   %s: %s" % (group["kind"], ", ".join(group["items"])))
     for share in data["shares"]:
         print("share   %s %s -> %s" % (share["mode"], share["path"], share["dest"]))
     for run in data["running"]:

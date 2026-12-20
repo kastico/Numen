@@ -34,8 +34,9 @@ def agents():
     data = json.loads(run("agents").stdout)
     assert isinstance(data.get("agents"), list), "agents must be a list"
     for agent in data["agents"]:
-        missing = {"id", "name", "pid", "status", "windowPid"} - set(agent)
+        missing = {"id", "name", "pid", "status", "sandbox", "windowPid"} - set(agent)
         assert not missing, "agent entry missing %s" % missing
+        assert isinstance(agent["sandbox"], str), "sandbox must be a string"
 
 
 def system_stats():
@@ -124,6 +125,9 @@ def sandbox():
         shown = json.loads(sandbox("show", "smoke", "--json").stdout)
         assert shown["shares"] and shown["shares"][0]["mode"] == "ro", "share not recorded"
         assert isinstance(shown["running"], list), "running must be a list"
+        assert isinstance(shown["installed"], list), "installed must be a list"
+        assert isinstance(shown["permissions"]["writable"], list), "writable permissions missing"
+        assert shown["permissions"]["capabilities"] == [], "sandbox must drop capabilities"
         sandbox("network", "smoke", "off")
         shown = json.loads(sandbox("show", "smoke", "--json").stdout)
         assert shown["offline"] is True, "network off not recorded"
