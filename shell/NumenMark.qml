@@ -1,7 +1,8 @@
 import QtQuick
 import "."
 
-// Numen's bar sigil: a faceted alchemical diamond with a center point.
+// Numen's sigil: the quintessence from the alchemical table — an outer ring,
+// an upward fire triangle and a point at the center.
 Item {
   id: root
 
@@ -11,36 +12,43 @@ Item {
   implicitWidth: root.size
   implicitHeight: root.size
 
-  Rectangle {
-    width: Math.round(root.size * 0.64)
-    height: width
-    anchors.centerIn: parent
-    rotation: 45
-    radius: 1
-    color: "transparent"
-    border.width: 1.3
-    border.color: root.color
-  }
+  onColorChanged: canvas.requestPaint()
 
-  Rectangle {
-    width: Math.round(root.size * 0.26)
-    height: width
-    radius: width / 2
-    anchors.centerIn: parent
-    color: root.color
-  }
+  Canvas {
+    id: canvas
+    anchors.fill: parent
+    antialiasing: true
 
-  Rectangle {
-    width: Math.round(root.size * 0.44)
-    height: 1
-    anchors.centerIn: parent
-    color: root.color
-  }
+    onPaint: {
+      var ctx = getContext("2d")
+      ctx.reset()
+      var s = Math.min(width, height)
+      if (s <= 0) return
+      var cx = width / 2
+      var cy = height / 2
+      ctx.strokeStyle = root.color
+      ctx.fillStyle = root.color
+      ctx.lineWidth = Math.max(1, s * 0.09)
+      ctx.lineJoin = "round"
+      ctx.lineCap = "round"
 
-  Rectangle {
-    width: 1
-    height: Math.round(root.size * 0.44)
-    anchors.centerIn: parent
-    color: root.color
+      ctx.beginPath()
+      ctx.arc(cx, cy, s * 0.43, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.beginPath()
+      ctx.moveTo(cx, cy - s * 0.32)
+      ctx.lineTo(cx + s * 0.31, cy + s * 0.26)
+      ctx.lineTo(cx - s * 0.31, cy + s * 0.26)
+      ctx.closePath()
+      ctx.stroke()
+
+      ctx.beginPath()
+      ctx.arc(cx, cy + s * 0.09, s * 0.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
   }
 }
