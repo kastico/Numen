@@ -65,6 +65,17 @@ def ensure_sandbox(name):
     return root
 
 
+def prepare_home(name):
+    # zsh's new-user wizard runs when $HOME has no startup files; give the
+    # sandbox home a quiet default so an interactive shell starts clean.
+    home = ensure_sandbox(name) / "home"
+    for startup in (".zshrc", ".bashrc"):
+        path = home / startup
+        if not path.exists():
+            path.write_text("# Numen sandbox shell\n", encoding="utf-8")
+    return home
+
+
 def user_home():
     # Inside the sandbox $HOME keeps its normal path, backed by the sandbox
     # home, so tools that ignore $HOME still write in the sandbox.
@@ -157,6 +168,7 @@ def bwrap_argv(name, meta, command=None):
         raise SystemExit("sandbox: bubblewrap (bwrap) is required; install it from Settings → Dev Tools")
     root = ensure_sandbox(name)
     target = work_path(name, meta)
+    prepare_home(name)
     home = user_home()
     argv = ["bwrap", "--unshare-all", "--die-with-parent"]
     if not meta["offline"]:
