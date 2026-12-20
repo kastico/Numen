@@ -1,18 +1,27 @@
 import QtQuick
 import ".."
+import "."
 
-// Style 2 - Invocation: a strip at the bottom edge, tiles over the spoken word.
+// Style 2 - Invocation: a strip at the bottom edge. The chosen entry sits
+// dead center under a hairline, the neighbours slide around it.
 Item {
   id: view
 
   property var host: null
 
+  readonly property int windowSize: 7
+  readonly property int start: view.host
+    ? Math.max(0, Math.min(view.host.selected - 3, view.host.count - view.windowSize))
+    : 0
+  readonly property var slice: view.host ? view.host.results.slice(view.start, view.start + view.windowSize) : []
+  readonly property int centerIndex: view.host ? view.host.selected - view.start : 0
+
   PopupCard {
     id: card
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
-    anchors.bottomMargin: 48
-    width: 620
+    anchors.bottomMargin: 44
+    width: 640
     height: content.implicitHeight + card.contentPadding * 2
 
     Column {
@@ -21,21 +30,68 @@ Item {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.margins: card.contentPadding
-      spacing: 12
+      spacing: 10
 
-      Row {
+      Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 8
+        text: view.host && view.host.current ? view.host.current.name : "…"
+        color: Config.color("foreground", "#e6dfd1")
+        font.family: Config.value(Config.font, "display", "DejaVu Serif")
+        font.pixelSize: 17
+      }
 
-        Repeater {
-          model: view.host ? view.host.results.slice(0, 6) : []
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: view.host && view.host.current
+          ? String(view.host.current.detail || view.host.current.kind)
+          : ""
+        color: Config.color("muted", "#8b918f")
+        font.family: Config.value(Config.font, "family", "monospace")
+        font.pixelSize: 9
+      }
 
-          AppTile {
-            app: modelData
-            host: view.host
-            picked: view.host ? index === view.host.selected : false
-            iconSize: picked ? 40 : 24
+      Rectangle {
+        width: parent.width
+        height: 1
+        color: Config.color("border", "#2a3035")
+        opacity: 0.6
+      }
+
+      Item {
+        width: parent.width
+        height: 58
+        clip: true
+
+        Row {
+          spacing: 8
+          y: (parent.height - 52) / 2
+          x: parent.width / 2 - (view.centerIndex * (64 + 8) + 32)
+          Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+          Repeater {
+            model: view.slice
+
+            Item {
+              width: 64
+              height: 52
+
+              AppTile {
+                anchors.centerIn: parent
+                entry: modelData
+                host: view.host
+                showName: false
+                iconSize: index === view.centerIndex ? 34 : 20
+              }
+            }
           }
+        }
+
+        Rectangle {
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.top: parent.top
+          width: 1
+          height: 5
+          color: Config.color("accent", "#f04a32")
         }
       }
 
@@ -43,6 +99,7 @@ Item {
         width: parent.width
         height: 1
         color: Config.color("border", "#2a3035")
+        opacity: 0.6
       }
 
       Item {

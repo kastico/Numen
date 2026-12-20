@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import ".."
+import "../.."
 
 // Style 3 - Oracle: one answer at a time, large and centered.
 Item {

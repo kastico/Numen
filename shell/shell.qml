@@ -17,7 +17,9 @@ ShellRoot {
     }
   }
 
-  Launcher {}
+  Launcher {
+    ui: shell.ui
+  }
   Workbench {
     ui: shell.ui
   }
@@ -32,5 +34,11 @@ ShellRoot {
     function toggle(): void { shell.ui.toggleIsland() }
     function open(): void { shell.ui.islandPinned = true }
     function close(): void { shell.ui.islandPinned = false }
+    function extension(id: string): void {
+      if (!shell.ui.island) return
+      shell.ui.island.page = "tools"
+      shell.ui.island.extension = id
+      shell.ui.islandPinned = true
+    }
   }
 }

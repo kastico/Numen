@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import ".."
+import "../.."
 
 // Style 5 - Ledger: a dense, numbered list with hairlines, like an index page.
 Item {

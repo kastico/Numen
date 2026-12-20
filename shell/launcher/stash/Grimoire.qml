@@ -1,5 +1,5 @@
 import QtQuick
-import ".."
+import "../.."
 
 // Style 1 - Grimoire: a wide page of app sigils in a flowing grid.
 Item {

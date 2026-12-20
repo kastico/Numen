@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import ".."
+import "../.."
 
 // Style 6 - Codex: an open book. The list on the left leaf, the chosen app
 // spelled out on the right leaf.

@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import ".."
+import "../.."
 
 // Style 7 - Cascade: a fanned stack of cards, the chosen one in front.
 Item {

@@ -4,12 +4,14 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "."
 
-// Numen Launcher: one keyboard-first surface with several visual styles to
-// try out. The files in launcher/ only draw; every key, filter and launch
-// lives here.
+// Numen Launcher: one keyboard-first surface for everything you can summon -
+// installed apps, registry commands (screenshot, settings, session, lenses)
+// and the shell's widgets/extensions. Several visual styles share it; the
+// style files only draw, every key and action lives here.
 //
-//   numen ipc call launcher style grimoire|invocation|oracle|circle|ledger
 //   numen ipc call launcher toggle
+//   numen ipc call launcher style mosaic|invocation|spellbook|triptych|ticker|orrery|vortex
+//   numen ipc call launcher nextStyle
 PanelWindow {
   id: launcher
 
@@ -20,21 +22,87 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-  readonly property var styles: ["Grimoire", "Invocation", "Oracle", "Circle", "Ledger", "Codex", "Cascade", "Rune", "Dial", "Mosaic"]
-  property string styleName: Config.value(Config.launcher, "style", "Grimoire")
+  property var ui
+  readonly property var styles: ["Mosaic", "Invocation", "Spellbook", "Tape", "Ticker", "Orrery", "Vortex"]
+  property string styleName: Config.value(Config.launcher, "style", "Mosaic")
   property string query: ""
   property var results: []
   property int selected: 0
+  property var actionEntries: []
+  property var widgetEntries: []
 
   readonly property var current: launcher.results.length > 0
     ? launcher.results[Math.max(0, Math.min(launcher.selected, launcher.results.length - 1))]
     : null
   readonly property int count: launcher.results.length
 
+  // ----- Content ------------------------------------------------------------
+  function appEntry(app) {
+    return {
+      kind: "app",
+      id: String(app.id || ""),
+      name: String(app.name || app.id || ""),
+      detail: "",
+      icon: String(app.icon || ""),
+      glyph: "",
+      command: app.command || [],
+      app: app
+    }
+  }
+
+  function actionEntriesFrom(registry) {
+    var out = []
+    var groups = registry && registry.groups ? registry.groups : []
+    for (var i = 0; i < groups.length; i++) {
+      var group = groups[i]
+      if (!group || group.hidden) continue
+      var actions = group.actions || []
+      for (var j = 0; j < actions.length; j++) {
+        var action = actions[j]
+        if (!action || !action.id) continue
+        out.push({
+          kind: "action",
+          id: String(action.id),
+          name: String(action.label || action.id),
+          detail: String(group.label || ""),
+          icon: "",
+          glyph: String(action.glyph || "✦"),
+          command: [],
+          app: null
+        })
+      }
+    }
+    return out
+  }
+
+  function widgetEntriesFrom(data) {
+    var out = []
+    var list = data && data.available ? data.available : []
+    for (var i = 0; i < list.length; i++) {
+      var widget = list[i]
+      if (!widget || !widget.id) continue
+      out.push({
+        kind: "widget",
+        id: String(widget.id),
+        name: String(widget.title || widget.id),
+        detail: String(widget.kind || ""),
+        icon: "",
+        glyph: widget.kind === "extension" ? "❖" : "▦",
+        command: [],
+        app: null
+      })
+    }
+    return out
+  }
+
+  function kindRank(kind) {
+    return kind === "app" ? 0 : (kind === "action" ? 1 : 2)
+  }
+
   // Subsequence score: every query character must appear in order; earlier,
   // contiguous and word-start matches rank higher.
-  function score(name, q) {
-    var hay = String(name || "").toLowerCase()
+  function score(text, q) {
+    var hay = String(text || "").toLowerCase()
     if (q === "") return 0
     var at = 0
     var points = 0
@@ -49,21 +117,32 @@ PanelWindow {
     return points - hay.length * 0.1
   }
 
-  function filter(text) {
+  function filter(text, keepSelection) {
     var q = String(text || "").trim().toLowerCase()
-    var all = DesktopEntries.applications && DesktopEntries.applications.values ? DesktopEntries.applications.values : []
+    var all = []
+
+    var apps = DesktopEntries.applications && DesktopEntries.applications.values ? DesktopEntries.applications.values : []
+    for (var i = 0; i < apps.length; i++)
+      if (apps[i] && !apps[i].noDisplay) all.push(launcher.appEntry(apps[i]))
+
+    all = all.concat(launcher.actionEntries).concat(launcher.widgetEntries)
+
     var scored = []
-    for (var i = 0; i < all.length; i++) {
-      var app = all[i]
-      if (!app || app.noDisplay) continue
-      var rank = launcher.score(app.name, q)
-      if (rank >= 0) scored.push({ app: app, rank: rank })
+    for (var j = 0; j < all.length; j++) {
+      var entry = all[j]
+      var rank = launcher.score(entry.name + " " + entry.detail + " " + entry.kind, q)
+      if (rank >= 0) scored.push({ entry: entry, rank: rank })
     }
     scored.sort(function(a, b) {
-      return b.rank - a.rank || String(a.app.name || "").localeCompare(String(b.app.name || ""))
+      return b.rank - a.rank
+        || launcher.kindRank(a.entry.kind) - launcher.kindRank(b.entry.kind)
+        || String(a.entry.name || "").localeCompare(String(b.entry.name || ""))
     })
-    launcher.results = scored.slice(0, 60).map(function(entry) { return entry.app })
-    launcher.selected = 0
+
+    launcher.results = scored.slice(0, 120).map(function(scored) { return scored.entry })
+    launcher.selected = keepSelection
+      ? Math.min(launcher.selected, Math.max(0, launcher.results.length - 1))
+      : 0
   }
 
   function move(delta) {
@@ -71,16 +150,47 @@ PanelWindow {
     launcher.selected = (launcher.selected + delta + launcher.results.length) % launcher.results.length
   }
 
-  function launch(app) {
-    if (!app) return
-    Quickshell.execDetached(app.command && app.command.length > 0 ? app.command : ["gtk-launch", app.id])
-    launcher.visible = false
+  function popupFor(id) {
+    switch (id) {
+    case "Audio": return "audio"
+    case "Network": return "network"
+    case "Bluetooth": return "bluetooth"
+    case "Notifications": return "notifications"
+    case "System": return "system"
+    case "Display": return "display"
+    case "AiUsage": return "ai"
+    default: return ""
+    }
+  }
+
+  function launch(entry) {
+    if (!entry) return
+    launcher.close()
+    if (entry.kind === "app" && entry.app) {
+      Quickshell.execDetached(entry.command && entry.command.length > 0
+        ? entry.command
+        : ["gtk-launch", entry.app.id])
+    } else if (entry.kind === "action") {
+      Quickshell.execDetached([Config.platformDir + "/action", "run", entry.id])
+    } else if (entry.kind === "widget") {
+      var popup = launcher.popupFor(entry.id)
+      if (popup !== "" && launcher.ui) launcher.ui.openPopup(popup)
+      else Config.ipc("island", "extension", entry.id)
+    }
+  }
+
+  // ----- Window and input ---------------------------------------------------
+  function refreshSources() {
+    if (!actionProc.running) actionProc.running = true
+    if (!widgetsProc.running) widgetsProc.running = true
   }
 
   function open() {
     input.text = ""
+    launcher.query = ""
     launcher.filter("")
     launcher.visible = true
+    launcher.refreshSources()
     Qt.callLater(function() { input.forceActiveFocus() })
   }
 
@@ -113,6 +223,36 @@ PanelWindow {
     function style(name: string): void { launcher.setStyle(name) }
     function nextStyle(): void { launcher.stepStyle(1) }
     function prevStyle(): void { launcher.stepStyle(-1) }
+  }
+
+  Process {
+    id: actionProc
+    command: [Config.platformDir + "/action", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          launcher.actionEntries = launcher.actionEntriesFrom(JSON.parse(text))
+          launcher.filter(launcher.query, true)
+        } catch (e) {
+          console.warn("Numen Launcher: invalid action registry")
+        }
+      }
+    }
+  }
+
+  Process {
+    id: widgetsProc
+    command: [Config.platformDir + "/island-widgets", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          launcher.widgetEntries = launcher.widgetEntriesFrom(JSON.parse(text))
+          launcher.filter(launcher.query, true)
+        } catch (e) {
+          console.warn("Numen Launcher: invalid widget list")
+        }
+      }
+    }
   }
 
   Rectangle {

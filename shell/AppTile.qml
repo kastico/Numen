@@ -2,18 +2,21 @@ import QtQuick
 import Quickshell
 import "."
 
-// One app in a launcher style: icon over a small name, highlighted when picked.
-// Clicking launches through the host, same as Enter.
+// One entry in a launcher style: icon (or kind glyph) over a small name,
+// highlighted when picked. Clicking runs it through the host, same as Enter.
 Item {
   id: root
 
-  property var app: null
+  property var entry: null
   property var host: null
   property bool picked: false
+  property bool showName: true
   property int iconSize: 28
 
-  implicitWidth: 78
-  implicitHeight: 66
+  implicitWidth: root.showName ? 78 : root.iconSize + 16
+  implicitHeight: showName ? 66 : iconSize + 16
+
+  readonly property bool hasIcon: root.entry !== null && root.entry !== undefined && String(root.entry.icon || "") !== ""
 
   Behavior on iconSize { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
@@ -30,12 +33,23 @@ Item {
     id: icon
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.verticalCenter: parent.verticalCenter
-    anchors.verticalCenterOffset: -7
+    anchors.verticalCenterOffset: root.showName ? -7 : 0
     width: root.iconSize
     height: root.iconSize
-    source: root.app ? Quickshell.iconPath(root.app.icon, "application-x-executable") : ""
+    visible: root.hasIcon
+    source: root.hasIcon ? Quickshell.iconPath(root.entry.icon, "application-x-executable") : ""
     sourceSize: Qt.size(width, height)
     fillMode: Image.PreserveAspectFit
+  }
+
+  Text {
+    anchors.centerIn: parent
+    anchors.verticalCenterOffset: root.showName ? -7 : 0
+    visible: !root.hasIcon
+    text: root.entry ? String(root.entry.glyph || "✦") : ""
+    color: root.picked ? Config.color("accent", "#f04a32") : Config.color("muted", "#8b918f")
+    font.family: Config.value(Config.font, "family", "monospace")
+    font.pixelSize: Math.max(10, Math.round(root.iconSize * 0.6))
   }
 
   Text {
@@ -43,7 +57,8 @@ Item {
     anchors.bottom: parent.bottom
     anchors.bottomMargin: 5
     width: parent.width - 8
-    text: root.app ? root.app.name : ""
+    visible: root.showName
+    text: root.entry ? root.entry.name : ""
     color: root.picked ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f")
     elide: Text.ElideRight
     horizontalAlignment: Text.AlignHCenter
@@ -54,6 +69,6 @@ Item {
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor
-    onClicked: if (root.host && root.app) root.host.launch(root.app)
+    onClicked: if (root.host && root.entry) root.host.launch(root.entry)
   }
 }

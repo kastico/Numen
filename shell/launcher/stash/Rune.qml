@@ -1,5 +1,5 @@
 import QtQuick
-import ".."
+import "../.."
 
 // Style 8 - Rune: almost nothing. The chosen app's initial as a huge ghost
 // glyph, the spoken name in the middle, one line of truth under it.

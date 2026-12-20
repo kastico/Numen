@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import ".."
+import "../.."
 
 // Style 4 - Circle: the eight nearest answers on a ring around the chosen one.
 Item {

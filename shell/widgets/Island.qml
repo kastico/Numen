@@ -183,6 +183,8 @@ Item {
   implicitWidth: 0
   implicitHeight: 0
 
+  Component.onCompleted: if (root.ui) root.ui.island = root
+
   function collectBadges() {
     var out = []
     var seen = ({})

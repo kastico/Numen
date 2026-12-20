@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import ".."
+import "../.."
 
 // Style 9 - Dial: the answers sit on a half circle like a gauge, the chosen
 // one lit at the top of the sweep.
