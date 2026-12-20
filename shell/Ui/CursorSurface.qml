@@ -13,8 +13,6 @@ Item {
   property color currentFill: Commons.Color.accent
   property bool outline: false
   property real radius: Style.cornerRadius
-  property real currentFillOpacity: 0.18
-  property bool enabled: true
 
   Rectangle {
     anchors.fill: parent

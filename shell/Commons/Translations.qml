@@ -10,15 +10,13 @@ QtObject {
   property string language: I18n.language
   readonly property bool rightToLeft: I18n.rightToLeft
 
-  function reload() { file.reload() }
-
   function t(key, fallback) {
-    var v = catalog && catalog[key] !== undefined ? catalog[key] : undefined
-    if (v === undefined || v === null) return fallback !== undefined ? String(fallback) : I18n.t(key)
-    return String(v)
+    var value = catalog && catalog[key] !== undefined ? catalog[key] : undefined
+    if (value !== undefined && value !== null) return String(value)
+    return fallback !== undefined ? String(fallback) : I18n.t(key)
   }
-  function tn(key, count) { return t(key) }
-  function formatNumber(value, decimals) { return I18n.formatNumber(value, decimals) }
+  function tn(key, count, fallback) { return t(key, fallback) }
+  function number(value, decimals) { return I18n.formatNumber(value, decimals) }
 
   property FileView file: FileView {
     id: file

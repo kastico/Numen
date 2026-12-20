@@ -2,36 +2,28 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Small helpers legacy panels expect from the host. These are Numen's own
-// implementations; nothing is imported from another shell.
+// Small host helpers used by adapted extensions.
 QtObject {
-  id: root
-
-  property var execCalls: []
-
   function alpha(c, a) {
     if (c === undefined || c === null) return "transparent"
-    var r = 1, g = 1, b = 1
+    var alphaValue = Math.max(0, Math.min(1, Number(a) || 0))
     if (typeof c === "string") {
       var s = String(c).trim()
-      if (s === "transparent") return "transparent"
+      if (s === "transparent") return s
       if (s.charAt(0) === "#") {
+        if (s.length === 9) s = "#" + s.slice(3)
         if (s.length === 7) {
-          r = parseInt(s.slice(1, 3), 16) / 255
-          g = parseInt(s.slice(3, 5), 16) / 255
-          b = parseInt(s.slice(5, 7), 16) / 255
-        } else if (s.length === 9) {
-          r = parseInt(s.slice(3, 5), 16) / 255
-          g = parseInt(s.slice(5, 7), 16) / 255
-          b = parseInt(s.slice(7, 9), 16) / 255
+          return Qt.rgba(
+            parseInt(s.slice(1, 3), 16) / 255,
+            parseInt(s.slice(3, 5), 16) / 255,
+            parseInt(s.slice(5, 7), 16) / 255,
+            alphaValue
+          )
         }
       }
-    } else {
-      r = c.r !== undefined ? c.r : 1
-      g = c.g !== undefined ? c.g : 1
-      b = c.b !== undefined ? c.b : 1
+      return "transparent"
     }
-    return Qt.rgba(r, g, b, Math.max(0, Math.min(1, Number(a) || 0)))
+    return Qt.rgba(c.r !== undefined ? c.r : 1, c.g !== undefined ? c.g : 1, c.b !== undefined ? c.b : 1, alphaValue)
   }
 
   function clamp(value, min, max) {
@@ -44,7 +36,6 @@ QtObject {
 
   function execArgv(argv) {
     var args = Array.isArray(argv) ? argv.map(String) : [String(argv)]
-    root.execCalls = root.execCalls.concat([args])
     if (args.length > 0) Quickshell.execDetached(args)
   }
 
@@ -56,12 +47,9 @@ QtObject {
     Quickshell.execDetached(args)
   }
 
-  function wheelSteps(accumulator, angle, step) {
-    var a = Number(angle) || 0
-    var s = Number(step) || 120
-    if (a === 0) return 0
-    return a > 0 ? 1 : -1
+  function wheelSteps(remainder, angle) {
+    var total = (Number(remainder) || 0) + (Number(angle) || 0)
+    var steps = Math.trunc(total / 120)
+    return { steps: steps, remainder: total - steps * 120 }
   }
-
-  function reset() { root.execCalls = [] }
 }

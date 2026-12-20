@@ -16,41 +16,16 @@ Item {
   property bool active: false
   property bool dimmed: false
   property bool labelVisible: true
-  property bool pressable: true
-  property bool interactive: true
   property real pressScale: 1
-  property bool hasVisualContent: text !== ""
-  property bool concealed: false
-  property bool keepSpace: false
-  property real horizontalMargin: 8.5
-  property real verticalPadding: 6
-  property real textRotation: 0
-  property bool centerFigures: true
-  property int pressFeedbackButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-  property real fixedWidthValue: fixedWidth
-  readonly property bool vertical: bar ? !!bar.vertical : false
-  readonly property bool containsMouse: mouseArea.containsMouse
-  readonly property real scaledHorizontalMargin: horizontalMargin
-  readonly property real scaledVerticalPadding: verticalPadding
-  readonly property real labelWidth: label.visible ? label.implicitWidth : 0
-  readonly property bool iconLabel: false
-  readonly property real iconPaintedWidth: 0
-  readonly property real iconPaintedHeight: 0
-  readonly property real iconCenterErrorX: 0
-  readonly property real iconCenterErrorY: 0
 
   signal pressed(int button)
-  signal wheelMoved(int delta)
 
-  function triggerPress(button) { root.pressed(button) }
-  function hideOwnTooltip() { if (bar && bar.hideTooltip) bar.hideTooltip(root) }
-
-  visible: hasVisualContent || keepSpace
-  opacity: !hasVisualContent || concealed ? 0 : (dimmed ? 0.45 : 1)
+  visible: text !== ""
+  opacity: dimmed ? 0.45 : 1
   implicitWidth: fixedWidth > 0 ? fixedWidth
-    : Math.max(16, label.implicitWidth + horizontalMargin * 2)
+    : Math.max(16, label.implicitWidth + 18)
   implicitHeight: fixedHeight > 0 ? fixedHeight
-    : (bar && bar.barSize ? bar.barSize : Style.bar.sizeHorizontal)
+    : (bar && bar.barSize ? bar.barSize : 31)
 
   Text {
     id: label
@@ -61,19 +36,15 @@ Item {
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
     renderType: Text.NativeRendering
-    rotation: root.textRotation
   }
 
   MouseArea {
-    id: mouseArea
     anchors.fill: parent
-    enabled: root.interactive
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-    cursorShape: root.pressable ? Qt.PointingHandCursor : Qt.ArrowCursor
+    cursorShape: Qt.PointingHandCursor
     onEntered: if (root.bar && root.bar.showTooltip && root.tooltipText !== "") root.bar.showTooltip(root, root.tooltipText)
     onExited: if (root.bar && root.bar.hideTooltip) root.bar.hideTooltip(root)
-    onClicked: function(mouse) { if (root.pressable) root.triggerPress(mouse.button) }
-    onWheel: function(wheel) { root.wheelMoved(wheel.angleDelta.y > 0 ? 1 : -1) }
+    onClicked: function(mouse) { root.pressed(mouse.button) }
   }
 }

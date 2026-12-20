@@ -1,8 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Numen's own subset of the legacy design-token surface used by adapted
-// extensions. Values intentionally mirror Numen's compact light-on-ink UI.
+// Numen's own subset of the legacy design-token surface used by extensions.
 QtObject {
   id: root
 
@@ -21,10 +20,7 @@ QtObject {
     readonly property int title: root.fontBaseSize + 2
     readonly property int heading: root.fontBaseSize + 4
     readonly property int display: root.fontBaseSize + 12
-    readonly property int displayLarge: root.fontBaseSize + 16
-    readonly property int iconSmall: root.fontBaseSize
     readonly property int icon: root.fontBaseSize + 2
-    readonly property int iconLarge: root.fontBaseSize + 6
   }
 
   readonly property QtObject spacing: QtObject {
@@ -49,10 +45,7 @@ QtObject {
   }
 
   readonly property QtObject bar: QtObject {
-    readonly property int sizeHorizontal: 31
-    readonly property int sizeVertical: 28
     readonly property int iconSlot: 27
-    readonly property int iconCanvas: 16
     readonly property int iconFont: 13
     readonly property int iconSize: 13
     readonly property int statusSlot: 21
@@ -61,6 +54,7 @@ QtObject {
   function space(px) { return Number(px) || 0 }
   function spaceReal(px) { return Number(px) || 0 }
   function duration(ms) { return root.reduceMotion ? 0 : (Number(ms) || 0) }
+
   function tint(c, a) {
     var r = c && c.r !== undefined ? c.r : 1
     var g = c && c.g !== undefined ? c.g : 1

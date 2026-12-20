@@ -109,7 +109,7 @@ Item {
     onLoadFailed: Qt.callLater(host.next)
   }
 
-  ExtensionHostBar { id: hostBar; ui: host.ui }
+  ExtensionHostBar { id: hostBar }
 
   Loader {
     id: loader

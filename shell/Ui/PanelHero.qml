@@ -6,7 +6,6 @@ Item {
   id: root
   property string title: ""
   property string meta: ""
-  property string icon: ""
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   property Component iconComponent: null
@@ -22,16 +21,8 @@ Item {
     height: Style.space(34)
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    visible: root.iconComponent !== null || root.icon !== ""
+    visible: root.iconComponent !== null
     opacity: root.iconOpacity
-    Text {
-      visible: root.iconComponent === null && root.icon !== ""
-      anchors.centerIn: parent
-      text: root.icon
-      color: root.foreground
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.display
-    }
     Loader {
       id: iconLoader
       anchors.fill: parent

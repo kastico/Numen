@@ -18,13 +18,11 @@ Item {
   readonly property real iconSize: Style.bar.iconSize
   readonly property bool containsMouse: mouseArea.containsMouse
   readonly property bool tooltipHovered: root.containsMouse && root.tooltipText !== ""
-  readonly property bool vertical: bar ? !!bar.vertical : false
 
   signal pressed(int button)
-  signal wheelMoved(int delta)
 
   implicitWidth: slotSize > 0 ? slotSize : Math.max(18, Math.max(label.implicitWidth, 16) + 10)
-  implicitHeight: bar && bar.barSize ? bar.barSize : Style.bar.sizeHorizontal
+  implicitHeight: bar && bar.barSize ? bar.barSize : 31
 
   Rectangle {
     anchors.fill: parent
@@ -50,7 +48,6 @@ Item {
     anchors.fill: parent
     visible: root.iconComponent !== null
     Loader {
-      id: iconLoader
       anchors.fill: parent
       active: root.iconComponent !== null
       sourceComponent: root.iconComponent
@@ -70,6 +67,5 @@ Item {
     onEntered: if (root.bar && root.bar.showTooltip && root.tooltipText !== "") root.bar.showTooltip(root, root.tooltipText)
     onExited: if (root.bar && root.bar.hideTooltip) root.bar.hideTooltip(root)
     onClicked: function(mouse) { root.pressed(mouse.button) }
-    onWheel: function(wheel) { root.wheelMoved(wheel.angleDelta.y > 0 ? 1 : -1) }
   }
 }

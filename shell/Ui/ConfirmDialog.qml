@@ -72,55 +72,31 @@ Item {
       Row {
         width: parent.width
         spacing: 8
-        Item {
+        Button {
           width: (parent.width - 8) / 2
           height: 28
-          Rectangle {
-            anchors.fill: parent
-            radius: 4
-            color: root.selectedIndex === 0 ? Util.alpha(root.foreground, 0.12) : "transparent"
-            border.width: 1
-            border.color: root.selectedIndex === 0 ? root.foreground : Util.alpha(root.foreground, 0.25)
-          }
-          Text {
-            anchors.centerIn: parent
-            text: root.cancelText
-            color: root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-          }
-          MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onEntered: root.selectedIndex = 0
-            onClicked: root.cancel()
-          }
+          text: root.cancelText
+          bordered: true
+          selected: root.selectedIndex === 0
+          foreground: root.foreground
+          accent: Commons.Color.accent
+          fontFamily: root.fontFamily
+          fontSize: Style.font.body
+          onHovered: function(hovered) { if (hovered) root.selectedIndex = 0 }
+          onClicked: root.cancel()
         }
-        Item {
+        Button {
           width: (parent.width - 8) / 2
           height: 28
-          Rectangle {
-            anchors.fill: parent
-            radius: 4
-            color: root.selectedIndex === 1 ? Util.alpha(Commons.Color.accent, 0.2) : "transparent"
-            border.width: 1
-            border.color: root.selectedIndex === 1 ? Commons.Color.accent : Util.alpha(root.foreground, 0.25)
-          }
-          Text {
-            anchors.centerIn: parent
-            text: root.confirmText
-            color: root.selectedIndex === 1 ? Commons.Color.accent : root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-          }
-          MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onEntered: root.selectedIndex = 1
-            onClicked: root.confirm()
-          }
+          text: root.confirmText
+          bordered: true
+          selected: root.selectedIndex === 1
+          foreground: root.foreground
+          accent: Commons.Color.accent
+          fontFamily: root.fontFamily
+          fontSize: Style.font.body
+          onHovered: function(hovered) { if (hovered) root.selectedIndex = 1 }
+          onClicked: root.confirm()
         }
       }
     }

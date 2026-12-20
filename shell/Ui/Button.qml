@@ -40,7 +40,7 @@ Item {
   opacity: enabled ? 1 : 0.4
 
   implicitWidth: Math.max(24, row.implicitWidth + horizontalPadding * 2 + (bordered || outlined ? 2 : 0))
-  implicitHeight: Math.max(Style.spacing.controlHeight, Math.max(row.implicitHeight, label.implicitHeight) + verticalPadding * 2 + (bordered || outlined ? 2 : 0))
+  implicitHeight: Math.max(Style.spacing.controlHeight, row.implicitHeight + verticalPadding * 2 + (bordered || outlined ? 2 : 0))
 
   Rectangle {
     id: bg
@@ -58,12 +58,9 @@ Item {
 
   Row {
     id: row
-    anchors.left: root.leftAlign ? parent.left : undefined
-    anchors.horizontalCenter: root.leftAlign ? undefined : parent.horizontalCenter
+    x: root.leftAlign ? root.horizontalPadding : Math.round((root.width - row.implicitWidth) / 2)
     anchors.verticalCenter: parent.verticalCenter
-    anchors.leftMargin: root.leftAlign ? root.horizontalPadding : 0
     spacing: 6
-    visible: !root.leftAlign
 
     Text {
       visible: root.iconText !== ""
@@ -75,33 +72,6 @@ Item {
       opacity: root.enabled ? 1 : 0.45
     }
     Text {
-      id: centeredLabel
-      visible: root.text !== ""
-      anchors.verticalCenter: parent.verticalCenter
-      text: root.text
-      color: root.foreground
-      font.family: root.fontFamily
-      font.pixelSize: root.fontSize
-      elide: Text.ElideRight
-    }
-  }
-
-  Row {
-    visible: root.leftAlign
-    anchors.left: parent.left
-    anchors.leftMargin: root.horizontalPadding
-    anchors.verticalCenter: parent.verticalCenter
-    spacing: 6
-
-    Text {
-      visible: root.iconText !== ""
-      anchors.verticalCenter: parent.verticalCenter
-      text: root.iconText
-      color: root.foreground
-      font.family: root.fontFamily
-      font.pixelSize: root.iconSize
-    }
-    Text {
       id: label
       visible: root.text !== ""
       anchors.verticalCenter: parent.verticalCenter
@@ -109,6 +79,7 @@ Item {
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: root.fontSize
+      elide: Text.ElideRight
     }
   }
 

@@ -12,7 +12,6 @@ Item {
   property var settings: ({})
   property string ipcTarget: ""
   property bool manageIpc: true
-  property bool popoutSwitching: false
   property bool popoutSwitchClosing: false
   property bool openedFromHotkey: false
   property alias controller: panelController
@@ -21,9 +20,6 @@ Item {
   readonly property color barForeground: bar && bar.barForeground !== undefined
     ? bar.barForeground
     : (bar && bar.foreground !== undefined ? bar.foreground : Commons.Color.foreground)
-  readonly property color contentForeground: bar && bar.foreground !== undefined
-    ? bar.foreground : Commons.Color.foreground
-  readonly property string contentFontFamily: bar && bar.fontFamily ? bar.fontFamily : Style.font.family
 
   function setting(name, fallback) {
     var value = settings ? settings[name] : undefined
