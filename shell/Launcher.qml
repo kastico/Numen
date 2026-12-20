@@ -76,21 +76,23 @@ PanelWindow {
     id: card
     anchors.centerIn: parent
     width: Config.value(Config.launcher, "width", 720)
-    height: column.implicitHeight + 16
+    height: column.implicitHeight + card.contentPadding * 2
 
     Column {
       id: column
-      anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
+      anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: card.contentPadding; leftMargin: card.contentPadding; rightMargin: card.contentPadding }
       spacing: 3
 
       Item {
         width: parent.width
-        height: Config.value(Config.launcher, "rowHeight", 40) + 10
+        height: Config.value(Config.launcher, "rowHeight", 40) + 4
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          anchors.leftMargin: 6
+          anchors.leftMargin: card.rowPadding
+          width: card.iconSize
+          horizontalAlignment: Text.AlignHCenter
           text: "󰍉"
           color: Config.color("muted", "#9a9a9a")
           font.family: Config.value(Config.font, "family", "monospace")
@@ -101,7 +103,7 @@ PanelWindow {
           id: search
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          anchors.leftMargin: 34
+          anchors.leftMargin: card.textInset
           anchors.right: parent.right
           color: Config.color("foreground", "#ffffff")
           font.family: Config.value(Config.font, "family", "monospace")
@@ -158,17 +160,17 @@ PanelWindow {
           Image {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 8
-            width: 20
-            height: 20
-            sourceSize: Qt.size(20, 20)
+            anchors.leftMargin: card.rowPadding
+            width: card.iconSize
+            height: card.iconSize
+            sourceSize: Qt.size(card.iconSize, card.iconSize)
             source: Quickshell.iconPath(entry.modelData.icon, "application-x-executable")
           }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 42
+            anchors.leftMargin: card.textInset
             text: entry.modelData.name
             color: entry.index === launcher.selected
               ? Config.color("selectedText", "#f04a32")

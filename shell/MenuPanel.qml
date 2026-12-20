@@ -93,11 +93,11 @@ PanelWindow {
     id: card
     anchors.centerIn: parent
     width: menu.cardWidth
-    height: column.implicitHeight + 12
+    height: column.implicitHeight + card.contentPadding * 2
 
     Column {
       id: column
-      anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
+      anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: card.contentPadding; leftMargin: card.contentPadding; rightMargin: card.contentPadding }
 
       Repeater {
         model: menu.currentIds()
@@ -115,8 +115,9 @@ PanelWindow {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 16
-            width: 24
+            anchors.leftMargin: card.rowPadding
+            width: card.iconSize
+            horizontalAlignment: Text.AlignHCenter
             text: row.entry ? row.entry.icon : ""
             color: Config.color("muted", "#9a9a9a")
             font.family: Config.value(Config.font, "family", "monospace")
@@ -126,7 +127,7 @@ PanelWindow {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 52
+            anchors.leftMargin: card.textInset
             text: row.entry ? row.entry.label : ""
             color: Config.color("foreground", "#ffffff")
             font.family: Config.value(Config.font, "family", "monospace")
@@ -136,7 +137,7 @@ PanelWindow {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.rightMargin: card.rowPadding
             visible: row.entry && row.entry.submenu !== undefined
             text: "\u203a"
             color: Config.color("muted", "#9a9a9a")

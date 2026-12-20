@@ -61,7 +61,7 @@ PopupCard {
   }
 
   width: 340
-  height: layout.implicitHeight + 28
+  height: layout.implicitHeight + root.contentPadding * 2
 
   Component.onCompleted: root.refresh()
   Component.onDestruction: {
@@ -80,9 +80,9 @@ PopupCard {
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: 14
-    anchors.leftMargin: 14
-    anchors.rightMargin: 14
+    anchors.topMargin: root.contentPadding
+    anchors.leftMargin: root.contentPadding
+    anchors.rightMargin: root.contentPadding
     spacing: 10
 
     RowLayout {
@@ -120,12 +120,14 @@ PopupCard {
         required property var modelData
 
         Layout.fillWidth: true
-        implicitHeight: 26
+        implicitHeight: root.rowHeight
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          width: 16
+          anchors.leftMargin: root.rowPadding
+          width: root.iconSize
+          horizontalAlignment: Text.AlignHCenter
           text: wiredRow.modelData && wiredRow.modelData.connected ? "󰈀" : "󰈂"
           color: wiredRow.modelData && wiredRow.modelData.connected
             ? Config.color("success", "#67b26f")
@@ -137,8 +139,9 @@ PopupCard {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          anchors.leftMargin: 22
+          anchors.leftMargin: root.textInset
           anchors.right: parent.right
+          anchors.rightMargin: root.rowPadding
           elide: Text.ElideRight
           text: wiredRow.modelData
             ? (wiredRow.modelData.name + "  " + (wiredRow.modelData.connected ? (wiredRow.modelData.address || "connected") : "disconnected"))
@@ -152,7 +155,7 @@ PopupCard {
 
     Item {
       Layout.fillWidth: true
-      implicitHeight: 20
+      implicitHeight: root.rowHeight
       visible: root.devices.filter(function(d) { return d && d.type === DeviceType.Wired }).length === 0
 
       Text {
@@ -172,7 +175,7 @@ PopupCard {
 
     MouseArea {
       Layout.fillWidth: true
-      implicitHeight: 26
+      implicitHeight: root.rowHeight
       cursorShape: Qt.PointingHandCursor
       onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
 
@@ -227,14 +230,16 @@ PopupCard {
         readonly property bool connected: netRow.modelData && netRow.modelData.connected
 
         Layout.fillWidth: true
-        implicitHeight: 28
+        implicitHeight: root.rowHeight
         radius: Config.value(Config.bar, "chipRadius", 3)
         color: hover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          width: 14
+          anchors.leftMargin: root.rowPadding
+          width: root.iconSize
+          horizontalAlignment: Text.AlignHCenter
           text: netRow.modelData && netRow.modelData.security === WifiSecurityType.Open ? "󰌿" : "󰌾"
           color: netRow.connected ? Config.color("accent", "#f04a32") : Config.color("muted", "#9a9a9a")
           font.family: Config.value(Config.font, "family", "monospace")
@@ -244,9 +249,9 @@ PopupCard {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          anchors.leftMargin: 22
+          anchors.leftMargin: root.textInset
           anchors.right: parent.right
-          anchors.rightMargin: 78
+          anchors.rightMargin: 74
           elide: Text.ElideRight
           text: netRow.modelData ? (netRow.modelData.name || "Hidden network") : ""
           color: netRow.connected ? Config.color("accent", "#f04a32") : Config.color("foreground", "#ffffff")
@@ -257,7 +262,7 @@ PopupCard {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.right: parent.right
-          anchors.rightMargin: 4
+          anchors.rightMargin: root.rowPadding
           text: netRow.modelData && netRow.modelData.stateChanging
             ? (netRow.connected ? "leaving" : "joining")
             : (netRow.connected ? "connected" : Math.round((netRow.modelData && netRow.modelData.signalStrength) || 0) + "%")

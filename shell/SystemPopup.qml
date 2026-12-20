@@ -16,7 +16,7 @@ PopupCard {
   }
 
   width: 300
-  height: layout.implicitHeight + 28
+  height: layout.implicitHeight + root.contentPadding * 2
 
   Process {
     id: poll
@@ -41,9 +41,9 @@ PopupCard {
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: 14
-    anchors.leftMargin: 14
-    anchors.rightMargin: 14
+    anchors.topMargin: root.contentPadding
+    anchors.leftMargin: root.contentPadding
+    anchors.rightMargin: root.contentPadding
     spacing: 12
 
     Text {

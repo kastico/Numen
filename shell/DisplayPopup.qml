@@ -84,7 +84,7 @@ PopupCard {
   }
 
   width: 340
-  height: layout.implicitHeight + 28
+  height: layout.implicitHeight + root.contentPadding * 2
 
   Component.onCompleted: {
     brightProc.running = true
@@ -159,9 +159,9 @@ PopupCard {
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: 14
-    anchors.leftMargin: 14
-    anchors.rightMargin: 14
+    anchors.topMargin: root.contentPadding
+    anchors.leftMargin: root.contentPadding
+    anchors.rightMargin: root.contentPadding
     spacing: 10
 
     RowLayout {
@@ -252,8 +252,8 @@ PopupCard {
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          anchors.leftMargin: 8
-          anchors.rightMargin: 8
+          anchors.leftMargin: root.rowPadding
+          anchors.rightMargin: root.rowPadding
           spacing: 2
 
           RowLayout {

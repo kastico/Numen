@@ -10,16 +10,16 @@ PopupCard {
   readonly property int count: root.notifier ? root.notifier.count : 0
 
   width: 340
-  height: layout.implicitHeight + 28
+  height: layout.implicitHeight + root.contentPadding * 2
 
   ColumnLayout {
     id: layout
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: 14
-    anchors.leftMargin: 14
-    anchors.rightMargin: 14
+    anchors.topMargin: root.contentPadding
+    anchors.leftMargin: root.contentPadding
+    anchors.rightMargin: root.contentPadding
     spacing: 10
 
     RowLayout {
@@ -88,9 +88,9 @@ PopupCard {
               anchors.top: parent.top
               anchors.left: parent.left
               anchors.right: parent.right
-              anchors.topMargin: 9
-              anchors.leftMargin: 10
-              anchors.rightMargin: 28
+              anchors.topMargin: root.rowPadding
+              anchors.leftMargin: root.rowPadding + 2
+              anchors.rightMargin: root.rowPadding + root.iconSize + 2
               spacing: 3
 
               Text {
@@ -128,8 +128,8 @@ PopupCard {
             Text {
               anchors.top: parent.top
               anchors.right: parent.right
-              anchors.topMargin: 6
-              anchors.rightMargin: 6
+              anchors.topMargin: root.rowPadding
+              anchors.rightMargin: root.rowPadding
               text: "󰅖"
               color: Config.color("muted", "#9a9a9a")
               font.family: Config.value(Config.font, "family", "monospace")

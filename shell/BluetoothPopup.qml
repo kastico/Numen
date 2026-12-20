@@ -24,7 +24,7 @@ PopupCard {
   }
 
   width: 320
-  height: layout.implicitHeight + 28
+  height: layout.implicitHeight + root.contentPadding * 2
 
   Component.onCompleted: {
     root.refresh()
@@ -50,9 +50,9 @@ PopupCard {
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: 14
-    anchors.leftMargin: 14
-    anchors.rightMargin: 14
+    anchors.topMargin: root.contentPadding
+    anchors.leftMargin: root.contentPadding
+    anchors.rightMargin: root.contentPadding
     spacing: 10
 
     RowLayout {
@@ -77,7 +77,7 @@ PopupCard {
 
     MouseArea {
       Layout.fillWidth: true
-      implicitHeight: 26
+      implicitHeight: root.rowHeight
       enabled: root.adapter !== null
       cursorShape: Qt.PointingHandCursor
       onClicked: if (root.adapter) root.adapter.enabled = !root.adapter.enabled
@@ -133,14 +133,16 @@ PopupCard {
         required property var modelData
 
         Layout.fillWidth: true
-        implicitHeight: 30
+        implicitHeight: root.rowHeight
         radius: Config.value(Config.bar, "chipRadius", 3)
         color: hover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          width: 14
+          anchors.leftMargin: root.rowPadding
+          width: root.iconSize
+          horizontalAlignment: Text.AlignHCenter
           text: deviceRow.modelData && deviceRow.modelData.connected ? "󰂱" : "󰂯"
           color: deviceRow.modelData && deviceRow.modelData.connected
             ? Config.color("accent", "#f04a32")
@@ -152,9 +154,9 @@ PopupCard {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
-          anchors.leftMargin: 22
+          anchors.leftMargin: root.textInset
           anchors.right: parent.right
-          anchors.rightMargin: 84
+          anchors.rightMargin: 80
           elide: Text.ElideRight
           text: deviceRow.modelData ? (deviceRow.modelData.name || deviceRow.modelData.deviceName) : ""
           color: deviceRow.modelData && deviceRow.modelData.connected
@@ -167,7 +169,7 @@ PopupCard {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           anchors.right: parent.right
-          anchors.rightMargin: 4
+          anchors.rightMargin: root.rowPadding
           text: !deviceRow.modelData ? ""
             : deviceRow.modelData.connected ? "connected"
             : deviceRow.modelData.paired || deviceRow.modelData.bonded ? "paired"

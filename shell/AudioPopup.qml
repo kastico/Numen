@@ -35,7 +35,7 @@ PopupCard {
   }
 
   width: 340
-  height: layout.implicitHeight + 28
+  height: layout.implicitHeight + root.contentPadding * 2
 
   PwObjectTracker { objects: root.sinkNodes }
   PwObjectTracker { objects: root.sourceNodes }
@@ -53,9 +53,9 @@ PopupCard {
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: 14
-    anchors.leftMargin: 14
-    anchors.rightMargin: 14
+    anchors.topMargin: root.contentPadding
+    anchors.leftMargin: root.contentPadding
+    anchors.rightMargin: root.contentPadding
     spacing: 10
 
     Text {
@@ -134,15 +134,16 @@ PopupCard {
           readonly property bool current: sinkRow.modelData === root.sink
 
           Layout.fillWidth: true
-          implicitHeight: 28
+          implicitHeight: root.rowHeight
           radius: Config.value(Config.bar, "chipRadius", 3)
           color: hover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 4
-            width: 14
+            anchors.leftMargin: root.rowPadding
+            width: root.iconSize
+            horizontalAlignment: Text.AlignHCenter
             text: sinkRow.current ? "󰄬" : ""
             color: Config.color("accent", "#f04a32")
             font.family: Config.value(Config.font, "family", "monospace")
@@ -152,9 +153,9 @@ PopupCard {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 24
+            anchors.leftMargin: root.textInset
             anchors.right: parent.right
-            anchors.rightMargin: 4
+            anchors.rightMargin: root.rowPadding
             elide: Text.ElideRight
             text: sinkRow.modelData ? (sinkRow.modelData.description || sinkRow.modelData.name || "Output") : ""
             color: Config.color("foreground", "#ffffff")
@@ -256,15 +257,16 @@ PopupCard {
           readonly property bool current: sourceRow.modelData === root.source
 
           Layout.fillWidth: true
-          implicitHeight: 28
+          implicitHeight: root.rowHeight
           radius: Config.value(Config.bar, "chipRadius", 3)
           color: sourceHover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 4
-            width: 14
+            anchors.leftMargin: root.rowPadding
+            width: root.iconSize
+            horizontalAlignment: Text.AlignHCenter
             text: sourceRow.current ? "󰄬" : ""
             color: Config.color("accent", "#f04a32")
             font.family: Config.value(Config.font, "family", "monospace")
@@ -274,9 +276,9 @@ PopupCard {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 24
+            anchors.leftMargin: root.textInset
             anchors.right: parent.right
-            anchors.rightMargin: 4
+            anchors.rightMargin: root.rowPadding
             elide: Text.ElideRight
             text: sourceRow.modelData ? (sourceRow.modelData.description || sourceRow.modelData.name || "Input") : ""
             color: Config.color("foreground", "#ffffff")
