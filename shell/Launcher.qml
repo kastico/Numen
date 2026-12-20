@@ -19,12 +19,12 @@ PanelWindow {
 
   function filter(query) {
     var q = query.toLowerCase()
-    var all = DesktopEntries.applications.values
+    var all = DesktopEntries.applications && DesktopEntries.applications.values ? DesktopEntries.applications.values : []
     var max = Config.value(Config.launcher, "maxResults", 9)
     var out = []
     for (var i = 0; i < all.length && out.length < max; i++) {
       var app = all[i]
-      if (!q || app.name.toLowerCase().indexOf(q) >= 0) out.push(app)
+      if (!q || String(app.name || "").toLowerCase().indexOf(q) >= 0) out.push(app)
     }
     launcher.results = out
     launcher.selected = 0
@@ -32,7 +32,8 @@ PanelWindow {
 
   function launch(app) {
     if (!app) return
-    Quickshell.execDetached(app.command.length > 0 ? app.command : ["gtk-launch", app.id])
+    var command = app.command && app.command.length > 0 ? app.command : ["gtk-launch", app.id]
+    Quickshell.execDetached(command)
     launcher.visible = false
   }
 
@@ -120,7 +121,7 @@ PanelWindow {
               launcher.selected = Math.max(launcher.selected - 1, 0)
               event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-              launcher.launch(launcher.results[launcher.selected])
+              if (launcher.selected >= 0) launcher.launch(launcher.results[launcher.selected])
               event.accepted = true
             }
           }

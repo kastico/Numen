@@ -12,6 +12,7 @@ Item {
   property var widgets: []
   property var ui
   property var notifier
+  property bool active: false
   signal openWidget(string id)
 
   readonly property int columns: page.width >= 420 ? 2 : 1
@@ -81,7 +82,9 @@ Item {
     rowSpacing: page.gap
 
     Repeater {
-      model: page.widgets
+      // Only build the live widget hosts while the page is actually shown:
+      // each host runs its own polling processes.
+      model: page.active ? page.widgets : []
 
       Rectangle {
         id: tile

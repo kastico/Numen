@@ -6,8 +6,6 @@ import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import ".."
 import "../island"
-import "../island/agents.js" as Agents
-import "../island/widgetMeta.js" as Meta
 
 // The center Island: a compact pill around the clock (music artwork and
 // equalizer while playing) that morphs into a panel which visually grows out
@@ -39,7 +37,6 @@ Item {
   readonly property int pillTop: Math.round((root.barHeight - root.pillHeight) / 2)
   readonly property int pillRadius: Math.round(root.pillHeight / 2)
   readonly property int wing: Config.value(root.cfg, "wing", 46)
-  readonly property int wingInset: 9
   readonly property int openDuration: Config.value(root.cfg, "openDuration", 300)
   readonly property int closeDuration: Config.value(root.cfg, "closeDuration", 220)
   readonly property int pageAnimDuration: 220
@@ -117,7 +114,6 @@ Item {
   }
 
   readonly property real clockZone: Math.ceil(clockText.implicitWidth) + 24
-  readonly property bool hasWings: root.showMusic || root.hasBadges
   readonly property real badgesWidth: root.shownBadges.length * 10
     + Math.max(0, root.shownBadges.length - 1) * 2
     + (root.extraBadges > 0 ? (root.shownBadges.length > 0 ? 2 : 0) + 12 : 0)
@@ -1009,6 +1005,7 @@ Item {
             id: toolsPage
             anchors.fill: parent
             visible: root.extension === "" && root.page === "tools"
+            active: root.open && root.extension === "" && root.page === "tools"
             widgets: root.islandWidgets
             ui: root.ui
             notifier: root.notifier

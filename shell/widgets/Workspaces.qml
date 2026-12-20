@@ -12,7 +12,7 @@ Row {
   readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
 
   readonly property var sorted: {
-    var list = Hyprland.workspaces.values.slice()
+    var list = Hyprland.workspaces && Hyprland.workspaces.values ? Hyprland.workspaces.values.slice() : []
     list.sort(function(a, b) { return a.id - b.id })
     return list
   }
