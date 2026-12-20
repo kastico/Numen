@@ -127,17 +127,25 @@ Item {
     if (root.showMusic) content += (content > 0 ? 5 : 0) + 10
     return content
   }
-  readonly property real leftWingWidth: root.showMusic
-    ? (root.musicStyle === "title" ? Config.value(root.cfg, "titleWing", 150) : 34)
-    : 0
-  readonly property real rightWingWidth: root.hasBadges || root.showMusic ? 9 + root.rightContentWidth + 3 : 0
-  readonly property real compactTarget: root.leftWingWidth + root.clockZone + root.rightWingWidth
+  readonly property bool titleMode: root.showMusic && root.musicStyle === "title"
+  readonly property real leftWingWidth: root.showMusic && !root.titleMode ? 34 : 0
+  readonly property real rightWingWidth: !root.titleMode && (root.hasBadges || root.showMusic) ? 9 + root.rightContentWidth + 3 : 0
+  readonly property real titleMaxWidth: Config.value(root.cfg, "titleWidth", 180)
+  readonly property real titleTextWidth: Math.max(24, Math.min(Math.ceil(titleMetrics.advanceWidth), root.titleMaxWidth))
+  readonly property real titleClockWidth: Math.max(28, Math.ceil(titleClock.implicitWidth))
+  readonly property real titleContentWidth: 10 + 5 + root.titleTextWidth + 5 + root.titleClockWidth
+    + (root.hasBadges ? 5 + root.badgesWidth : 0) + 5 + 10
+  readonly property real compactTarget: root.titleMode
+    ? 28 + root.titleContentWidth
+    : root.leftWingWidth + root.clockZone + root.rightWingWidth
   property real compactWidth: root.compactTarget
   Behavior on compactWidth {
     NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
   }
   readonly property real canvasWidth: overlay.width > 0 ? overlay.width : root.screenWidth
-  readonly property real compactX: Math.round(root.canvasWidth / 2 - root.leftWingWidth - root.clockZone / 2)
+  readonly property real compactX: root.titleMode
+    ? Math.round((root.canvasWidth - root.compactWidth) / 2)
+    : Math.round(root.canvasWidth / 2 - root.leftWingWidth - root.clockZone / 2)
   readonly property real expandedX: Math.round((root.canvasWidth - root.panelWidth) / 2)
 
   function mix(a, b) { return a + (b - a) * root.reveal }
@@ -350,6 +358,13 @@ Item {
     }
   }
 
+  TextMetrics {
+    id: titleMetrics
+    font.family: Config.value(Config.font, "family", "monospace")
+    font.pixelSize: 10
+    text: root.trackTitle
+  }
+
   SystemClock {
     id: clock
     precision: SystemClock.Minutes
@@ -464,19 +479,20 @@ Item {
         opacity: root.compactOpacity
         visible: opacity > 0.01
 
+        // Art-cover / plain-badge layout: clock stays centered.
         Row {
+          visible: !root.titleMode
           anchors.fill: parent
           spacing: 0
 
-          // Left wing: album artwork or the scrolling song name while playing.
+          // Left wing: album artwork while music plays.
           Item {
             width: root.leftWingWidth
             height: parent.height
             clip: true
 
-            // Art cover mode (inset so rounded pill corners never cut it).
             Rectangle {
-              visible: root.showMusic && root.musicStyle !== "title"
+              visible: root.showMusic && !root.titleMode
               anchors.left: parent.left
               anchors.leftMargin: 12
               anchors.verticalCenter: parent.verticalCenter
@@ -489,7 +505,7 @@ Item {
               clip: true
 
               SequentialAnimation on scale {
-                running: root.showMusic && root.reveal < 0.4
+                running: root.showMusic && !root.titleMode && root.reveal < 0.4
                 loops: Animation.Infinite
                 NumberAnimation { from: 1.0; to: 1.04; duration: 1100; easing.type: Easing.InOutSine }
                 NumberAnimation { from: 1.04; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
@@ -507,69 +523,12 @@ Item {
               Image {
                 id: compactArt
                 anchors.fill: parent
-                source: root.showMusic ? root.nowArt : ""
+                source: root.showMusic && !root.titleMode ? root.nowArt : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: true
                 sourceSize.width: 36
                 sourceSize.height: 36
-              }
-            }
-
-            // Song-name marquee mode: title scrolls left to right while playing.
-            Item {
-              visible: root.showMusic && root.musicStyle === "title"
-              anchors.left: parent.left
-              anchors.leftMargin: 12
-              anchors.verticalCenter: parent.verticalCenter
-              width: parent.width - 16
-              height: parent.height
-
-              Text {
-                id: noteGlyph
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: "♪"
-                color: Config.color("accent", "#f04a32")
-                font.family: Config.value(Config.font, "family", "monospace")
-                font.pixelSize: 11
-              }
-
-              Item {
-                id: marqueeClip
-                anchors.left: noteGlyph.right
-                anchors.leftMargin: 4
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                clip: true
-
-                readonly property bool scrolling: root.showMusic && root.nowPlaying
-                  && root.musicStyle === "title" && marqueeText.implicitWidth > marqueeClip.width
-                property real scrollX: 0
-
-                Text {
-                  id: marqueeText
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: root.trackTitle
-                  x: marqueeClip.scrolling
-                    ? marqueeClip.scrollX
-                    : Math.max(0, (marqueeClip.width - implicitWidth) / 2)
-                  color: Config.color("foreground", "#ffffff")
-                  font.family: Config.value(Config.font, "family", "monospace")
-                  font.pixelSize: 10
-                }
-
-                SequentialAnimation on scrollX {
-                  running: marqueeClip.scrolling
-                  loops: Animation.Infinite
-                  NumberAnimation {
-                    from: -marqueeText.implicitWidth
-                    to: marqueeClip.width
-                    duration: Math.max(2600, (marqueeText.implicitWidth + marqueeClip.width) * 17)
-                    easing.type: Easing.Linear
-                  }
-                }
               }
             }
           }
@@ -635,6 +594,131 @@ Item {
                 moving: root.showMusic && root.reveal < 0.4
               }
             }
+          }
+        }
+
+        // Song-name layout: a balanced, centered media pill with a static
+        // ellipsized title and a left-to-right accent shine sweep while playing.
+        Row {
+          visible: root.titleMode
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 5
+
+          Item {
+            width: 10
+            height: parent.height
+
+            Text {
+              anchors.centerIn: parent
+              text: "♪"
+              color: Config.color("accent", "#f04a32")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: 11
+
+              SequentialAnimation on opacity {
+                running: root.titleMode && root.nowPlaying
+                loops: Animation.Infinite
+                NumberAnimation { from: 1.0; to: 0.45; duration: 750; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 0.45; to: 1.0; duration: 750; easing.type: Easing.InOutSine }
+              }
+            }
+          }
+
+          Item {
+            id: titleBox
+            width: root.titleTextWidth
+            height: parent.height
+            clip: true
+
+            Text {
+              id: titleBase
+              anchors.verticalCenter: parent.verticalCenter
+              width: parent.width
+              text: root.trackTitle
+              elide: Text.ElideRight
+              color: Config.color("foreground", "#ffffff")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: 10
+            }
+
+            Rectangle {
+              id: shineClip
+              x: -28
+              y: 0
+              width: 28
+              height: parent.height
+              color: "transparent"
+              clip: true
+              visible: root.nowPlaying
+
+              Text {
+                x: -shineClip.x
+                anchors.verticalCenter: parent.verticalCenter
+                width: titleBox.width
+                text: root.trackTitle
+                elide: Text.ElideRight
+                color: Config.color("accent", "#f04a32")
+                font.family: Config.value(Config.font, "family", "monospace")
+                font.pixelSize: 10
+              }
+
+              SequentialAnimation on x {
+                running: root.nowPlaying
+                loops: Animation.Infinite
+                NumberAnimation {
+                  from: -shineClip.width
+                  to: titleBox.width
+                  duration: Math.max(1500, titleBox.width * 14)
+                  easing.type: Easing.InOutSine
+                }
+                PauseAnimation { duration: 550 }
+              }
+            }
+          }
+
+          Text {
+            id: titleClock
+            width: root.titleClockWidth
+            horizontalAlignment: Text.AlignHCenter
+            text: Qt.formatDateTime(clock.date, Config.value(root.cfg, "format", "HH:mm"))
+            color: Config.color("foreground", "#ffffff")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: 11
+            anchors.verticalCenter: parent.verticalCenter
+          }
+
+          Row {
+            visible: root.hasBadges
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+
+            Repeater {
+              model: root.shownBadges
+
+              AgentBadge {
+                required property var modelData
+                agentId: modelData.id
+                agentName: modelData.name
+                size: 10
+                breathing: modelData.status === "working" || modelData.status === "running"
+                attention: modelData.status === "attention"
+              }
+            }
+
+            Text {
+              visible: root.extraBadges > 0
+              anchors.verticalCenter: parent.verticalCenter
+              text: "+" + root.extraBadges
+              color: Config.color("muted", "#9a9a9a")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: 9
+            }
+          }
+
+          EqBars {
+            anchors.verticalCenter: parent.verticalCenter
+            moving: root.titleMode && root.reveal < 0.4
           }
         }
       }

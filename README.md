@@ -69,8 +69,10 @@ The panel has four tabs:
   the bar keep opening their normal popups/menus from the bar.
 - **Settings**: compact badges mode (`finish` = event badges only, `running` =
   one colored badge per live agent, `off`), music artwork + bars toggle, music
-  wing style (`art cover`, or `song name` with a left-to-right marquee ticker
-  while playing), alert toggles for finish/input, and the **island widgets**
+  wing style (`art cover`, or `song name`: a centered media pill with the
+  ellipsized song title, clock, badges and equalizer, plus a left-to-right
+  accent shine sweeping the title while playing), alert toggles for
+  finish/input, and the **island widgets**
   grid. Every available
   widget/extension (built-ins, `~/.config/numen/widgets/*.qml`,
   `~/.config/numen/extensions/<id>/`) appears there; clicking a tile toggles
