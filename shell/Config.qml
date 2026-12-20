@@ -20,6 +20,16 @@ Item {
   readonly property var window: root.tokens.window || ({})
   readonly property var terminal: root.tokens.terminal || ["ghostty", "-e"]
 
+  readonly property var defaultApps: ({
+    "browser": "zen",
+    "terminal": "com.mitchellh.ghostty",
+    "files": "org.gnome.Nautilus",
+    "editor": "org.neovim.nvim"
+  })
+  property var appsOverrides: ({})
+  property var apps: root.defaultApps
+  property int desktopRevision: 0
+
   function value(section, key, fallback) {
     var v = section ? section[key] : undefined
     return v === undefined || v === null ? fallback : v
@@ -55,6 +65,10 @@ Item {
   property string defaultsText: ""
   property string overridesText: ""
 
+  function refreshApps() {
+    root.apps = root.merge(root.defaultApps, root.appsOverrides || ({}))
+  }
+
   function refresh() {
     try {
       var defaults = JSON.parse(root.defaultsText || "{}")
@@ -63,6 +77,64 @@ Item {
     } catch (e) {
       console.warn("Numen: invalid tokens JSON: " + e)
     }
+  }
+
+  function appEntry(slot) {
+    var revision = root.desktopRevision
+    var id = root.apps ? String(root.apps[slot] || "") : ""
+    if (!id) return null
+    var entry = DesktopEntries.byId(id)
+    if (!entry && id.slice(-8) === ".desktop") entry = DesktopEntries.byId(id.slice(0, -8))
+    return entry
+  }
+
+  function appName(slot) {
+    var entry = root.appEntry(slot)
+    if (entry && entry.name) return entry.name
+    var id = root.apps ? root.apps[slot] : ""
+    return id ? String(id).replace(/\.desktop$/, "") : "Not set"
+  }
+
+  function cleanCommand(command) {
+    var out = []
+    if (!command) return out
+    for (var i = 0; i < command.length; i++) {
+      var arg = String(command[i])
+      if (/^%[fFuUdDnNickvm]$/.test(arg)) continue
+      out.push(arg)
+    }
+    return out
+  }
+
+  function setApp(slot, id) {
+    var next = {}
+    for (var k in root.appsOverrides) next[k] = root.appsOverrides[k]
+    next[slot] = String(id)
+    root.appsOverrides = next
+    root.refreshApps()
+    Quickshell.execDetached([root.platformDir + "/defaults", "set", String(slot), String(id)])
+  }
+
+  function openDefault(slot) {
+    var entry = root.appEntry(slot)
+    if (entry) {
+      var command = root.cleanCommand(entry.command)
+      if (entry.runInTerminal) {
+        var termEntry = root.appEntry("terminal")
+        var termCommand = termEntry ? root.cleanCommand(termEntry.command) : []
+        if (termCommand.length === 0) termCommand = ["ghostty"]
+        Quickshell.execDetached(termCommand.concat(["-e"]).concat(command.length ? command : ["sh"]))
+        return
+      }
+      if (command.length > 0) {
+        Quickshell.execDetached(command)
+        return
+      }
+      Quickshell.execDetached(["gtk-launch", String(entry.id)])
+      return
+    }
+    var id = root.apps ? root.apps[slot] : ""
+    if (id) Quickshell.execDetached(["gtk-launch", String(id)])
   }
 
   FileView {
@@ -74,6 +146,31 @@ Item {
     }
     onFileChanged: reload()
     onLoadFailed: console.warn("Numen: cannot read shell/tokens.json")
+  }
+
+  Connections {
+    target: DesktopEntries.applications
+    function onValuesChanged() { root.desktopRevision++ }
+  }
+
+  FileView {
+    path: root.userDir + "/apps.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      try {
+        var parsed = JSON.parse(text())
+        root.appsOverrides = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : ({})
+      } catch (e) {
+        root.appsOverrides = ({})
+      }
+      root.refreshApps()
+    }
+    onFileChanged: reload()
+    onLoadFailed: {
+      root.appsOverrides = ({})
+      root.refreshApps()
+    }
   }
 
   FileView {

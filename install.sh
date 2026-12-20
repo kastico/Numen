@@ -22,6 +22,10 @@ mkdir -p "$numen" "$HOME/.local/bin"
 
 cat >"$HOME/.local/bin/numen" <<EOF
 #!/bin/sh
+if [ "\$1" = "open" ]; then
+  shift
+  exec "$repo/platform/defaults" open "\$@"
+fi
 exec qs -p "$repo/shell" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/numen"
