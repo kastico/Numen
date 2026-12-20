@@ -11,6 +11,8 @@ BarButton {
   readonly property bool powered: root.adapter !== null && root.adapter.enabled
   readonly property bool connected: root.devices.some(function(d) { return d && d.connected })
 
+  visible: root.adapter !== null
+
   glyph: !root.powered ? "󰂲" : (root.connected ? "󰂱" : "󰂯")
   active: root.ui && root.ui.popup === "bluetooth"
   textColor: !root.powered
