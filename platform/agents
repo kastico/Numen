@@ -225,6 +225,8 @@ def pi_session(cwd, started, now):
     prompt = ""
     text_fallback = ""
     role = ""
+    last_role = ""
+    last_stop = ""
     for raw in tail_lines(path):
         try:
             entry = json.loads(raw)
@@ -238,11 +240,15 @@ def pi_session(cwd, started, now):
         if not isinstance(content, list):
             continue
         if role == "user":
+            last_role = "user"
+            last_stop = ""
             texts = [c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text"]
             joined = " ".join(t for t in texts if t.strip())
             if joined:
                 prompt = first_line(joined, 70)
         elif role == "assistant":
+            last_role = "assistant"
+            last_stop = str(message.get("stopReason") or "")
             tool = None
             text = ""
             for part in content:
@@ -283,13 +289,19 @@ def pi_session(cwd, started, now):
     if not prompt:
         prompt = first_prompt
     recent = (now - mtime) <= ACTIVE_WINDOW
+    if last_role == "assistant" and last_stop in ("stop", "error", "aborted", "length"):
+        status = "done"
+    elif recent:
+        status = "working"
+    else:
+        status = "idle"
     return {
         "title": prompt,
         "prompt": prompt,
         "action": action or text_fallback,
         "model": model,
         "started": created,
-        "status": "working" if recent else "idle",
+        "status": status,
         "mtime": mtime,
     }
 
@@ -348,7 +360,7 @@ def opencode_session(cwd, now):
             if any(word in kind for word in ("permission", "approval", "question", "ask")):
                 status = "attention"
             elif kind in ("idle", "completed", "done", "error", "cancelled"):
-                status = "done" if kind == "completed" else "idle"
+                status = "done"
             elif kind in ("user", "assistant", "tool", "reasoning", "agent-switched", "system"):
                 status = "working"
             else:
@@ -398,13 +410,13 @@ def opencode_session(cwd, now):
                             action = shorten(part.get("text", ""), 64)
                     except Exception:
                         pass
-            if latest_part in ("pending", "awaiting_approval", "needs_approval"):
+            if latest_part in ("pending", "awaiting_approval", "needs_approval", "awaiting_input", "waiting"):
                 status = "attention"
 
         if status == "working" and last is not None:
             updated = float(row["time_updated"] or 0) / 1000.0
             if now - updated > 300:
-                status = "idle"
+                status = "done"
 
         return {
             "title": row["title"] or "",
