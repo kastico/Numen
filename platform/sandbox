@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# Named bubblewrap sandboxes for AI development.
+#   sandbox list [--json]
+#   sandbox new [name]
+#   sandbox rm <name> [--force]
+#   sandbox shell <name> [--work DIR] [--offline] [--ro DIR]... [--rw DIR]... [-- CMD...]
+#   sandbox open [name] [same options as shell]
+#
+# A sandbox lives in $XDG_DATA_HOME/numen/sandboxes/<name> with a persistent
+# `home/` (mounted as $HOME) and `work/` (the working directory). Those are the
+# only writable places: the host home, /run, display and SSH sockets are hidden
+# and the rest of the system is read-only. The network stays on unless --offline.
+
+import argparse
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+SYSTEM_LINKS = [
+    ("--symlink", "usr/bin", "/bin"),
+    ("--symlink", "usr/sbin", "/sbin"),
+    ("--symlink", "usr/lib", "/lib"),
+    ("--symlink", "usr/lib64", "/lib64"),
+]
+HIDDEN_ENV = [
+    "XDG_RUNTIME_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "WAYLAND_DISPLAY",
+    "DISPLAY",
+    "SSH_AUTH_SOCK",
+]
+
+
+def sandboxes_dir():
+    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return Path(base) / "numen" / "sandboxes"
+
+
+def sandbox_path(name):
+    if not NAME_RE.match(name or ""):
+        raise SystemExit("sandbox: name must match [a-z0-9][a-z0-9._-]*")
+    return sandboxes_dir() / name
+
+
+def ensure_sandbox(name):
+    root = sandbox_path(name)
+    (root / "home").mkdir(parents=True, exist_ok=True)
+    (root / "work").mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def work_dir(name, work=None):
+    if work:
+        path = Path(work).expanduser().resolve()
+        if not path.is_dir():
+            raise SystemExit("sandbox: --work is not a directory: " + str(path))
+        return path
+    return ensure_sandbox(name) / "work"
+
+
+def user_home():
+    # Inside the sandbox $HOME keeps its normal path, backed by the sandbox
+    # home, so tools that ignore $HOME still write in the sandbox.
+    try:
+        return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    except KeyError:
+        return Path("/home") / os.environ.get("USER", "user")
+
+
+def shell_command():
+    shell = os.environ.get("SHELL") or "/bin/sh"
+    return [shell] if Path(shell).is_file() and str(shell).startswith(("/usr/", "/bin/")) else ["/bin/sh"]
+
+
+def mount(flag, raw):
+    source, _, destination = str(raw).partition(":")
+    path = Path(source).expanduser().resolve()
+    if not path.exists():
+        raise SystemExit("sandbox: path does not exist: " + str(path))
+    target = Path(destination) if destination else path
+    if not target.is_absolute():
+        raise SystemExit("sandbox: mount destination must be absolute: " + destination)
+    return [flag, str(path), str(target)]
+
+
+def bwrap_argv(name, work=None, ro=(), rw=(), offline=False, command=None):
+    if not shutil.which("bwrap"):
+        raise SystemExit("sandbox: bubblewrap (bwrap) is required; install it from Settings → Dev Tools")
+    target = work_dir(name, work)
+    home = user_home()
+    argv = ["bwrap", "--unshare-all", "--die-with-parent"]
+    if not offline:
+        argv += ["--share-net"]
+    argv += [
+        "--ro-bind", "/usr", "/usr",
+        *[part for link in SYSTEM_LINKS for part in link],
+        "--ro-bind", "/etc", "/etc",
+        "--dev", "/dev",
+        "--proc", "/proc",
+        "--tmpfs", "/tmp",
+        # shortcut: /run is empty, so a /etc/resolv.conf symlink into
+        # /run/systemd/resolve breaks DNS on systemd-resolved distros; upgrade
+        # by reconstructing the resolved file when that shows up.
+        "--tmpfs", "/run",
+        "--cap-drop", "ALL",
+        "--tmpfs", "/home",
+        "--bind", str(ensure_sandbox(name) / "home"), str(home),
+        "--bind", str(target), "/work",
+        "--chdir", "/work",
+        "--setenv", "HOME", str(home),
+        "--setenv", "XDG_CONFIG_HOME", str(home / ".config"),
+        "--setenv", "XDG_DATA_HOME", str(home / ".local/share"),
+        "--setenv", "XDG_STATE_HOME", str(home / ".local/state"),
+        "--setenv", "XDG_CACHE_HOME", str(home / ".cache"),
+    ]
+    for variable in HIDDEN_ENV:
+        argv += ["--unsetenv", variable]
+    for path in ro:
+        argv += mount("--ro-bind", path)
+    for path in rw:
+        argv += mount("--bind", path)
+    return argv + (command or shell_command())
+
+
+def run_shell(args):
+    command = list(args.cmd)
+    if command[:1] == ["--"]:
+        command = command[1:]
+    return subprocess.call(bwrap_argv(args.name, args.work, args.ro, args.rw, args.offline, command))
+
+
+def open_shell(args):
+    command = list(args.cmd)
+    if command[:1] == ["--"]:
+        command = command[1:]
+    argv = bwrap_argv(args.name, args.work, args.ro, args.rw, args.offline, command or None)
+    subprocess.Popen(
+        [str(HERE / "defaults"), "terminal", *argv],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return 0
+
+
+def list_sandboxes(as_json):
+    root = sandboxes_dir()
+    items = []
+    if root.is_dir():
+        for entry in sorted(root.iterdir()):
+            if entry.is_dir():
+                items.append({
+                    "name": entry.name,
+                    "path": str(entry),
+                    "home": str(entry / "home"),
+                    "work": str(entry / "work"),
+                })
+    if as_json:
+        print(json.dumps({"sandboxes": items}, indent=2))
+        return 0
+    for item in items:
+        print(item["name"])
+    return 0
+
+
+def new_sandbox(name):
+    if not name:
+        if not sys.stdin.isatty():
+            raise SystemExit("sandbox: new needs a name")
+        name = input("sandbox name: ").strip()
+    path = sandbox_path(name)
+    if path.exists():
+        raise SystemExit("sandbox: %s already exists at %s" % (name, path))
+    ensure_sandbox(name)
+    print(path)
+    return 0
+
+
+def remove_sandbox(name, force):
+    path = sandbox_path(name)
+    if not path.is_dir():
+        raise SystemExit("sandbox: no sandbox named " + name)
+    if not force:
+        if not sys.stdin.isatty():
+            raise SystemExit("sandbox: rm needs --force when not interactive")
+        if input("remove %s and its work? [y/N] " % path).strip().lower() not in ("y", "yes"):
+            return 1
+    shutil.rmtree(path)
+    return 0
+
+
+def add_run_options(parser, name_optional=False):
+    parser.add_argument("name", nargs="?" if name_optional else None, default="scratch" if name_optional else None)
+    parser.add_argument("--work", metavar="DIR", help="bind DIR as /work instead of the sandbox work dir")
+    parser.add_argument("--offline", action="store_true", help="no network inside")
+    parser.add_argument("--ro", action="append", default=[], metavar="DIR", help="extra read-only mount SRC[:DEST]")
+    parser.add_argument("--rw", action="append", default=[], metavar="DIR", help="extra read-write mount SRC[:DEST]")
+    parser.add_argument("cmd", nargs="*", help="command to run after -- (default: your shell)")
+
+
+def parser():
+    root = argparse.ArgumentParser(prog="sandbox", description="Named bubblewrap sandboxes for AI development.")
+    sub = root.add_subparsers(dest="command", required=True)
+
+    listing = sub.add_parser("list", help="list sandboxes")
+    listing.add_argument("--json", action="store_true")
+
+    new = sub.add_parser("new", help="create a sandbox")
+    new.add_argument("name", nargs="?")
+
+    remove = sub.add_parser("rm", help="delete a sandbox and its work")
+    remove.add_argument("name")
+    remove.add_argument("--force", action="store_true")
+
+    shell = sub.add_parser("shell", help="run a shell inside a sandbox")
+    add_run_options(shell)
+
+    opened = sub.add_parser("open", help="open a sandbox shell in your terminal")
+    add_run_options(opened, name_optional=True)
+    return root
+
+
+def main():
+    args = parser().parse_args()
+    if args.command == "list":
+        return list_sandboxes(args.json)
+    if args.command == "new":
+        return new_sandbox(args.name)
+    if args.command == "rm":
+        return remove_sandbox(args.name, args.force)
+    if args.command == "shell":
+        return run_shell(args)
+    if args.command == "open":
+        return open_shell(args)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

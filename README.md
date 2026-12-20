@@ -207,6 +207,32 @@ The `AiUsage` widget and popup read `platform/ai-usage`, which reads
 `percent` is optional; without a snapshot the widget stays idle in the bar
 instead of showing made-up numbers.
 
+## AI sandboxes
+
+`numen sandbox` runs agents inside a bubblewrap sandbox: the host home, `/run`,
+the display and SSH sockets are hidden, the system is read-only, and only the
+sandbox home and work directories are writable. The network stays on so agents can reach
+their APIs; `--offline` cuts it.
+
+```sh
+numen sandbox open                       # sandboxed terminal in "scratch"
+numen sandbox open myproj                # create it on first use
+numen sandbox shell myproj -- pi         # run one agent inside
+numen sandbox shell myproj --work ~/Projects/x -- pi
+numen sandbox shell myproj --ro ~/.pi/agent/auth.json:$HOME/.pi/agent/auth.json -- pi
+numen sandbox list
+numen sandbox rm myproj
+```
+
+A sandbox is `~/.local/share/numen/sandboxes/<name>/`: `home/` is mounted as
+`$HOME` and `work/` as the working directory, both persistent between runs.
+`--work DIR` uses an existing project as `/work`; `--ro SRC[:DEST]` and
+`--rw SRC[:DEST]` mount extra host paths. Environment variables (API keys
+included) are inherited.
+
+The **AI Sandbox** row in the Workbench AI group opens a sandboxed terminal, and
+Bubblewrap can be installed from **Settings → Dev Tools**.
+
 ## Hyprland setup
 
 `./install.sh --hypr` links `hypr/hyprland.lua` into

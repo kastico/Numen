@@ -166,6 +166,17 @@
           "hint": "Install coding agents and local AI",
           "view": "settings-devtools",
           "filter": "ai"
+        },
+        {
+          "id": "ai.sandbox",
+          "label": "AI Sandbox",
+          "glyph": "󰒃",
+          "hint": "Open a sandboxed terminal for agent work",
+          "exec": [
+            "numen",
+            "sandbox",
+            "open"
+          ]
         }
       ]
     },

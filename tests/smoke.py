@@ -3,6 +3,7 @@
 # still prints the JSON shape its QML consumers read. Run: python3 tests/smoke.py
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,6 +95,26 @@ def dev_tools():
             assert not missing, "tool entry missing %s" % missing
 
 
+def sandbox():
+    with tempfile.TemporaryDirectory() as data:
+        env = dict(os.environ, XDG_DATA_HOME=data)
+        listing = subprocess.run([str(PLATFORM / "sandbox"), "list", "--json"], env=env,
+                                 capture_output=True, text=True, timeout=30)
+        assert listing.returncode == 0, listing.stderr
+        assert json.loads(listing.stdout)["sandboxes"] == [], "fresh sandbox list must be empty"
+        if not shutil.which("bwrap"):
+            return
+        result = subprocess.run(
+            [str(PLATFORM / "sandbox"), "shell", "smoke", "--", "sh", "-c",
+             'test "$HOME" != /work && touch "$HOME/ok" && touch /work/ok'],
+            env=env, capture_output=True, text=True, timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+        root = Path(data) / "numen" / "sandboxes" / "smoke"
+        assert (root / "home" / "ok").exists(), "sandbox home must be writable"
+        assert (root / "work" / "ok").exists(), "sandbox work must be writable"
+
+
 def extension_template():
     template = run("extension", "template").stdout.strip()
     assert Path(template).is_dir(), "extension template path missing"
@@ -122,6 +143,7 @@ for name, fn in [
     ("brightness", brightness),
     ("night-light", night_light),
     ("dev-tools", dev_tools),
+    ("sandbox", sandbox),
     ("extension template", extension_template),
 ]:
     check(name, fn)

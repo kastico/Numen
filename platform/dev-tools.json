@@ -142,6 +142,14 @@
       "tools": [
         { "id": "ollama", "name": "Ollama", "hint": "Run language models locally", "check": "ollama", "pkg": { "pacman": "ollama", "apt": null, "dnf": null } }
       ]
+    },
+    {
+      "id": "ai-sandbox",
+      "label": "AI sandboxing",
+      "glyph": "󰒃",
+      "tools": [
+        { "id": "bubblewrap", "name": "Bubblewrap", "hint": "Unprivileged sandbox behind numen sandbox", "check": "bwrap", "pkg": { "pacman": "bubblewrap", "apt": "bubblewrap", "dnf": "bubblewrap" } }
+      ]
     }
   ]
 }

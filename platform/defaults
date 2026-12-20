@@ -107,6 +107,12 @@ def parse_desktop(path):
     return [p for p in parts if not re.fullmatch(r"%[fFuUdDnNickvm]", p)], terminal
 
 
+def terminal_command(apps):
+    term_id = apps.get("terminal") or DEFAULTS["terminal"]
+    term_path = find_desktop(term_id)
+    return ["ghostty"] if not term_path else (parse_desktop(term_path)[0] or ["ghostty"])
+
+
 def launch(slot, apps):
     desktop_id = apps.get(slot)
     if not desktop_id:
@@ -125,10 +131,7 @@ def launch(slot, apps):
                          start_new_session=True)
         return 0
     if terminal:
-        term_id = apps.get("terminal") or DEFAULTS["terminal"]
-        term_path = find_desktop(term_id)
-        term_cmd = ["ghostty"] if not term_path else (parse_desktop(term_path)[0] or ["ghostty"])
-        command = term_cmd + ["-e"] + command
+        command = terminal_command(apps) + ["-e"] + command
     subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
     return 0
@@ -143,10 +146,7 @@ def edit_file(path):
         command = ["nvim"]
     target = command + [path]
     if terminal:
-        term_id = apps.get("terminal") or DEFAULTS["terminal"]
-        term_path = find_desktop(term_id)
-        term_cmd = ["ghostty"] if not term_path else (parse_desktop(term_path)[0] or ["ghostty"])
-        target = term_cmd + ["-e"] + target
+        target = terminal_command(apps) + ["-e"] + target
     subprocess.Popen(target, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
     return 0
@@ -174,6 +174,10 @@ def update_xdg(slot, desktop_id):
 
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else "get"
+    if action == "terminal" and len(sys.argv) >= 3:
+        subprocess.Popen(terminal_command(load_apps()) + ["-e"] + sys.argv[2:], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return 0
     if action == "open" and len(sys.argv) >= 3 and sys.argv[2] in SLOTS:
         return launch(sys.argv[2], load_apps())
     if action == "edit" and len(sys.argv) >= 3:
@@ -191,7 +195,7 @@ def main():
         save_apps(apps)
         update_xdg(sys.argv[2], desktop_id)
         return 0
-    print("usage: defaults get|open <slot> | edit <path> | set <slot> <desktop-id>", file=sys.stderr)
+    print("usage: defaults get|open <slot> | terminal <cmd...> | edit <path> | set <slot> <desktop-id>", file=sys.stderr)
     return 2
 
 

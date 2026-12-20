@@ -34,6 +34,10 @@ if [ "\$1" = "ext" ] || [ "\$1" = "extension" ]; then
   shift
   exec "$repo/platform/extension" "\$@"
 fi
+if [ "\$1" = "sandbox" ]; then
+  shift
+  exec "$repo/platform/sandbox" "\$@"
+fi
 exec qs -p "$repo/shell" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/numen"
