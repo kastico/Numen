@@ -145,11 +145,11 @@ PanelWindow {
       } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Left) {
         launcher.move(-1)
         event.accepted = true
-      } else if (event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier)) {
-        launcher.stepStyle((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
-        event.accepted = true
-      } else if (event.key === Qt.Key_Tab) {
-        launcher.move((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
+      } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+        // Shift+Tab arrives as Backtab, not Tab with a modifier.
+        var back = event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)
+        if (event.modifiers & Qt.ControlModifier) launcher.stepStyle(back ? -1 : 1)
+        else launcher.move(back ? -1 : 1)
         event.accepted = true
       } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
         launcher.launch(launcher.current)
