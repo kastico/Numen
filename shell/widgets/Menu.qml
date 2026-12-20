@@ -29,7 +29,8 @@ Item {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onClicked: {
-      if (root.ui && root.ui.workbench) root.ui.workbench.toggleFromBar()
+      var point = root.mapToItem(null, root.width / 2, root.height)
+      if (root.ui && root.ui.workbench) root.ui.workbench.toggleFromBar(point.x, point.y)
       else Config.ipc("workbench", "toggle")
     }
   }

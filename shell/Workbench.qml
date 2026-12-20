@@ -11,8 +11,10 @@ PanelWindow {
   id: workbench
 
   property var ui
-  property string group: "cast"
+  property string group: ""
   property string page: ""
+  property real anchorX: -1
+  property real anchorY: -1
   property string query: ""
   property int selected: 0
   property var registry: ({ groups: [] })
@@ -40,6 +42,8 @@ PanelWindow {
     return out
   }
 
+  readonly property var railGroups: [{ id: "", label: "All intents", glyph: "✦", hint: "" }].concat(workbench.groups)
+
   readonly property var currentGroup: {
     for (var i = 0; i < workbench.groups.length; i++)
       if (workbench.groups[i].id === workbench.group) return workbench.groups[i]
@@ -47,6 +51,7 @@ PanelWindow {
   }
 
   readonly property string pageTitle: {
+    if (workbench.page === "" && workbench.group === "") return "All intents"
     if (workbench.page === "") return workbench.currentGroup.label || ""
     var meta = settingsMeta(workbench.page)
     if (meta !== null) return meta.title
@@ -57,6 +62,7 @@ PanelWindow {
   }
 
   readonly property string pageHint: {
+    if (workbench.page === "" && workbench.group === "") return "Type to search every intent"
     if (workbench.page === "") return workbench.currentGroup.hint || ""
     var meta = settingsMeta(workbench.page)
     if (meta !== null) return meta.hint
@@ -101,12 +107,14 @@ PanelWindow {
 
   Component.onDestruction: if (workbench.ui && workbench.ui.workbench === workbench) workbench.ui.workbench = null
 
-  function toggleFromBar() {
+  function toggleFromBar(x, y) {
     if (workbench.visible) {
       workbench.visible = false
       return
     }
     workbench.reset()
+    workbench.anchorX = x === undefined || x === null ? -1 : x
+    workbench.anchorY = y === undefined || y === null ? -1 : y
     workbench.visible = true
   }
 
@@ -250,6 +258,28 @@ PanelWindow {
 
   function idsForView() {
     if (workbench.page === "") {
+      // Typing searches every intent, not just the highlighted one.
+      if (workbench.query.trim() !== "") {
+        var every = []
+        for (var g = 0; g < workbench.groups.length; g++) {
+          var groupActions = workbench.groups[g].actions || []
+          for (var a = 0; a < groupActions.length; a++)
+            if (groupActions[a] && groupActions[a].id) every.push("action:" + groupActions[a].id)
+        }
+        return every
+      }
+      // Hub: every intent with its first actions, so nothing hides behind the rail.
+      if (workbench.group === "") {
+        var hub = []
+        for (var h = 0; h < workbench.groups.length; h++) {
+          var hubGroup = workbench.groups[h]
+          hub.push("group:" + hubGroup.id)
+          var top = hubGroup.actions || []
+          for (var t = 0; t < Math.min(3, top.length); t++)
+            if (top[t] && top[t].id) hub.push("action:" + top[t].id)
+        }
+        return hub
+      }
       var actions = workbench.currentGroup && workbench.currentGroup.actions ? workbench.currentGroup.actions : []
       var out = []
       for (var i = 0; i < actions.length; i++)
@@ -281,6 +311,16 @@ PanelWindow {
 
   function itemFor(id) {
     if (id === "back") return { label: "Back", icon: "󰁍", back: true }
+
+    if (id.indexOf("group:") === 0) {
+      var groupId = id.slice(6)
+      for (var gi = 0; gi < workbench.groups.length; gi++) {
+        var group = workbench.groups[gi]
+        if (group.id === groupId)
+          return { label: group.label || groupId, hint: group.hint || "", icon: group.glyph || "", group: true, groupId: groupId }
+      }
+      return null
+    }
 
     if (id.indexOf("action:") === 0) {
       var action = findAction(id.slice(7))
@@ -375,7 +415,7 @@ PanelWindow {
   function nextGroup(delta) {
     var list = workbench.groups
     if (list.length === 0) return
-    var index = 0
+    var index = workbench.group === "" ? -1 : 0
     for (var i = 0; i < list.length; i++)
       if (list[i].id === workbench.group) index = i
     index = (index + delta + list.length) % list.length
@@ -413,6 +453,10 @@ PanelWindow {
 
     if (entry.back) {
       workbench.goBack()
+      return
+    }
+    if (entry.group) {
+      workbench.setGroup(entry.groupId)
       return
     }
     if (entry.binding) return
@@ -543,7 +587,9 @@ PanelWindow {
   }
 
   function reset() {
-    workbench.group = "cast"
+    workbench.group = ""
+    workbench.anchorX = -1
+    workbench.anchorY = -1
     workbench.page = ""
     workbench.query = ""
     workbench.selected = 0
@@ -558,7 +604,12 @@ PanelWindow {
 
   PopupCard {
     id: card
-    anchors.centerIn: parent
+    x: workbench.anchorY >= 0
+      ? Math.max(8, Math.min(parent.width - width - 8, workbench.anchorX - width / 2))
+      : (parent.width - width) / 2
+    y: workbench.anchorY >= 0
+      ? Math.min(parent.height - height - 8, workbench.anchorY + 6)
+      : (parent.height - height) / 2
     width: workbench.cardWidth
     height: main.height + card.contentPadding * 2
 
@@ -604,7 +655,7 @@ PanelWindow {
         }
 
         Repeater {
-          model: workbench.groups
+          model: workbench.railGroups
 
           Rectangle {
             id: groupRow
@@ -818,12 +869,12 @@ PanelWindow {
                 required property int index
                 readonly property var entry: workbench.itemFor(row.modelData)
                 readonly property bool isSelected: row.index === workbench.selected
-                readonly property bool hasSubmenu: row.entry && (row.entry.action && row.entry.action.view !== undefined || row.entry.category !== undefined)
+                readonly property bool hasSubmenu: row.entry && (row.entry.group || row.entry.action && row.entry.action.view !== undefined || row.entry.category !== undefined)
                 readonly property bool hasValue: row.entry && row.entry.value !== undefined && row.entry.value !== ""
                 readonly property int valueWidth: row.entry && row.entry.valueWidth !== undefined ? row.entry.valueWidth : 112
 
                 width: rightList.width
-                height: workbench.rowHeight
+                height: row.entry && row.entry.group ? 30 : workbench.rowHeight
                 radius: 2
                 color: rowHover.containsMouse
                   ? (row.isSelected ? Config.color("selectedFill", "#26f04a32") : Config.color("hoverFill", "#14e6dfd1"))
@@ -877,11 +928,12 @@ PanelWindow {
                     width: parent.width
                     elide: Text.ElideRight
                     text: row.entry ? (row.entry.label || "") : ""
-                    color: row.entry && row.entry.selected
+                    color: row.entry && (row.entry.group || row.entry.selected)
                       ? Config.color("accent", "#f04a32")
                       : Config.color("foreground", "#e6dfd1")
                     font.family: Config.value(Config.font, "family", "monospace")
-                    font.pixelSize: workbench.fontSize
+                    font.pixelSize: row.entry && row.entry.group ? workbench.fontSize - 2 : workbench.fontSize
+                    font.bold: row.entry && row.entry.group === true
                   }
 
                   Text {
