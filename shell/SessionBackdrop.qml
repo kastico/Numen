@@ -7,6 +7,8 @@ Item {
   id: root
 
   property date now: new Date()
+  // Set by a screen when it fades to ink (unlock, launch).
+  property bool covered: false
 
   readonly property color ink: Config.color("background", "#0e1114")
   readonly property color foreground: Config.color("foreground", "#e6dfd1")
@@ -17,6 +19,33 @@ Item {
   readonly property color border: Config.color("border", "#2a3035")
   readonly property string family: Config.value(Config.font, "family", "monospace")
   readonly property string display: Config.value(Config.font, "display", root.family)
+  readonly property int motionFast: Config.value(Config.motion, "fast", 120)
+  readonly property int motionNormal: Config.value(Config.motion, "normal", 200)
+  readonly property int motionSlow: Config.value(Config.motion, "slow", 280)
+
+  // Entrance: everything fades in and the clock settles down a few pixels.
+  Component.onCompleted: entrance.start()
+
+  ParallelAnimation {
+    id: entrance
+
+    NumberAnimation {
+      target: root
+      property: "opacity"
+      from: 0
+      to: 1
+      duration: root.motionSlow
+      easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+      target: clockOffset
+      property: "y"
+      from: 10
+      to: 0
+      duration: root.motionSlow + 80
+      easing.type: Easing.OutCubic
+    }
+  }
 
   Timer {
     interval: 1000
@@ -39,6 +68,10 @@ Item {
   }
 
   Column {
+    id: clock
+
+    transform: Translate { id: clockOffset }
+
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.top: parent.top
     anchors.topMargin: Math.round(root.height * 0.16)
@@ -101,6 +134,20 @@ Item {
         font.pixelSize: 10
         font.letterSpacing: 3
       }
+    }
+  }
+
+  // Fade to ink before the session is released (unlock) or replaced (launch).
+  // Above everything, but only while it is actually fading.
+  Rectangle {
+    z: 100
+    anchors.fill: parent
+    color: root.ink
+    opacity: root.covered ? 1 : 0
+    visible: opacity > 0
+
+    Behavior on opacity {
+      NumberAnimation { duration: root.motionNormal; easing.type: Easing.InCubic }
     }
   }
 }

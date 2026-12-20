@@ -13,6 +13,7 @@ Item {
   property bool unlockInProgress: false
   property bool showFailure: false
   property string failureText: "Incorrect password"
+  property bool succeeded: false
 
   onCurrentTextChanged: root.showFailure = false
 
@@ -36,6 +37,7 @@ Item {
 
     onCompleted: function(result) {
       if (result === PamResult.Success) {
+        root.succeeded = true
         root.unlocked()
       } else {
         root.currentText = ""

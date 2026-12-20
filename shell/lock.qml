@@ -11,8 +11,14 @@ ShellRoot {
 
   LockContext {
     id: context
+    onUnlocked: exitTimer.start()
+  }
 
-    onUnlocked: {
+  // Let the surface fade to ink before releasing the lock.
+  Timer {
+    id: exitTimer
+    interval: Config.value(Config.motion, "normal", 200) + 60
+    onTriggered: {
       // Unlock before quitting or the compositor shows its own fallback lock.
       lock.locked = false
       Qt.quit()

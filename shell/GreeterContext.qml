@@ -26,6 +26,7 @@ Item {
   property string promptText: ""
   property string pendingPassword: ""
   property int failures: 0
+  property bool launching: false
 
   Component.onCompleted: {
     if (root.testMode) root.say("Test mode: greetd is not running", false)
@@ -164,7 +165,15 @@ Item {
         return
       }
       root.say("Starting " + root.currentSession.name + "…", false)
-      Greetd.launch(root.sessionCommand(root.currentSession), root.sessionEnv(root.currentSession))
+      root.launching = true
+      launchTimer.start()
     }
+  }
+
+  // Give the surface a moment to fade to ink before greetd takes the seat.
+  Timer {
+    id: launchTimer
+    interval: 260
+    onTriggered: Greetd.launch(root.sessionCommand(root.currentSession), root.sessionEnv(root.currentSession))
   }
 }

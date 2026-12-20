@@ -10,6 +10,15 @@ SessionBackdrop {
 
   required property LockContext context
 
+  covered: root.context.succeeded
+
+  // Border color eases between idle and focused instead of snapping.
+  property color fieldStroke: input.activeFocus ? root.accent : root.border
+
+  Behavior on fieldStroke {
+    ColorAnimation { duration: root.motionFast }
+  }
+
   Column {
     width: Math.min(380, root.width - 48)
     anchors.horizontalCenter: parent.horizontalCenter
@@ -42,7 +51,7 @@ SessionBackdrop {
       height: 48
       chamfer: 4
       fill: root.surface
-      stroke: input.activeFocus ? root.accent : root.border
+      stroke: root.fieldStroke
       strokeWidth: 1
 
       transform: Translate { id: shakeOffset }
@@ -98,6 +107,8 @@ SessionBackdrop {
     }
 
     Text {
+      id: hint
+
       anchors.horizontalCenter: parent.horizontalCenter
       text: root.context.showFailure
         ? root.context.failureText
@@ -106,6 +117,25 @@ SessionBackdrop {
       font.family: root.family
       font.pixelSize: 11
       font.letterSpacing: 1
+
+      Behavior on color {
+        ColorAnimation { duration: root.motionFast }
+      }
+
+      // Every new message (hint, error, unlocking) fades back in.
+      onTextChanged: hintPulse.restart()
+
+      SequentialAnimation {
+        id: hintPulse
+        NumberAnimation {
+          target: hint
+          property: "opacity"
+          from: 0.25
+          to: 1
+          duration: root.motionNormal
+          easing.type: Easing.OutCubic
+        }
+      }
     }
   }
 

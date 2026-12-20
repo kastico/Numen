@@ -8,6 +8,19 @@ SessionBackdrop {
 
   required property GreeterContext context
 
+  covered: root.context.launching
+
+  // Border colors ease between idle and focused instead of snapping.
+  property color userStroke: userInput.activeFocus ? root.accent : root.border
+  property color passwordStroke: passwordInput.activeFocus ? root.accent : root.border
+
+  Behavior on userStroke {
+    ColorAnimation { duration: root.motionFast }
+  }
+  Behavior on passwordStroke {
+    ColorAnimation { duration: root.motionFast }
+  }
+
   Column {
     width: Math.min(380, root.width - 48)
     anchors.horizontalCenter: parent.horizontalCenter
@@ -40,7 +53,7 @@ SessionBackdrop {
       height: 44
       chamfer: 4
       fill: root.surface
-      stroke: userInput.activeFocus ? root.accent : root.border
+      stroke: root.userStroke
       strokeWidth: 1
 
       Text {
@@ -89,7 +102,7 @@ SessionBackdrop {
       height: 48
       chamfer: 4
       fill: root.surface
-      stroke: passwordInput.activeFocus ? root.accent : root.border
+      stroke: root.passwordStroke
       strokeWidth: 1
 
       transform: Translate { id: shakeOffset }
@@ -156,12 +169,29 @@ SessionBackdrop {
         spacing: 10
 
         Text {
+          id: sessionName
+
           anchors.verticalCenter: parent.verticalCenter
           text: root.context.currentSession ? root.context.currentSession.name : "No session"
           color: root.muted
           font.family: root.family
           font.pixelSize: 11
           font.letterSpacing: 1
+
+          // Switching sessions swaps the name with a quick fade.
+          onTextChanged: sessionPulse.restart()
+
+          SequentialAnimation {
+            id: sessionPulse
+            NumberAnimation {
+              target: sessionName
+              property: "opacity"
+              from: 0.2
+              to: 1
+              duration: root.motionNormal
+              easing.type: Easing.OutCubic
+            }
+          }
         }
 
         Text {
@@ -186,6 +216,8 @@ SessionBackdrop {
     }
 
     Text {
+      id: message
+
       anchors.horizontalCenter: parent.horizontalCenter
       text: root.context.message !== ""
         ? root.context.message
@@ -194,6 +226,25 @@ SessionBackdrop {
       font.family: root.family
       font.pixelSize: 11
       font.letterSpacing: 1
+
+      Behavior on color {
+        ColorAnimation { duration: root.motionFast }
+      }
+
+      // Every new message (hint, error, launching) fades back in.
+      onTextChanged: messagePulse.restart()
+
+      SequentialAnimation {
+        id: messagePulse
+        NumberAnimation {
+          target: message
+          property: "opacity"
+          from: 0.25
+          to: 1
+          duration: root.motionNormal
+          easing.type: Easing.OutCubic
+        }
+      }
     }
   }
 
