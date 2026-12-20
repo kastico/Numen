@@ -18,7 +18,9 @@ ShellRoot {
   }
 
   Launcher {}
-  MenuPanel {}
+  MenuPanel {
+    ui: shell.ui
+  }
   PopupHost {
     ui: shell.ui
     notifier: shell.notifier

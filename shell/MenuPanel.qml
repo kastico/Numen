@@ -8,6 +8,8 @@ import "."
 PanelWindow {
   id: menu
 
+  property var ui
+
   visible: false
   color: "transparent"
   anchors { top: true; left: true; right: true; bottom: true }
@@ -24,36 +26,62 @@ PanelWindow {
     "applications": { label: "Applications", icon: "󰀻", action: "launcher" },
     "terminal": { label: "Terminal", icon: "󰆍", action: "terminal" },
     "files": { label: "Files", icon: "󰉋", action: "files" },
+    "system": { label: "System", icon: "󰒓", submenu: ["display", "sound", "network", "bluetooth", "notifications", "monitor", "ai"] },
     "power": { label: "Power", icon: "󰐥", submenu: ["lock", "logout", "reboot", "shutdown"] },
+
+    "display": { label: "Display", icon: "󰍹", popup: "display" },
+    "sound": { label: "Sound", icon: "󰕾", popup: "audio" },
+    "network": { label: "Network", icon: "󰖟", popup: "network" },
+    "bluetooth": { label: "Bluetooth", icon: "󰂯", popup: "bluetooth" },
+    "notifications": { label: "Notifications", icon: "󰂚", popup: "notifications" },
+    "monitor": { label: "System monitor", icon: "󰍛", popup: "system" },
+    "ai": { label: "AI usage", icon: "󰚩", popup: "ai" },
+
     "lock": { label: "Lock", icon: "󰌾", action: "lock" },
     "logout": { label: "Log Out", icon: "󰈆", action: "logout" },
     "reboot": { label: "Reboot", icon: "󰜉", action: "reboot" },
-    "shutdown": { label: "Shut Down", icon: "󰐥", action: "shutdown" }
+    "shutdown": { label: "Shut Down", icon: "󰐥", action: "shutdown" },
+    "back": { label: "Back", icon: "󰁍", action: "back" }
   })
 
   readonly property string activeMenu: stack[stack.length - 1]
 
   function currentIds() {
-    if (menu.activeMenu === "root") return ["applications", "terminal", "files", "power"]
+    if (menu.activeMenu === "root") return ["applications", "terminal", "files", "system", "power"]
     var entry = menu.items[menu.activeMenu]
-    return entry && entry.submenu ? entry.submenu : []
+    var ids = entry && entry.submenu ? entry.submenu.slice() : []
+    if (menu.stack.length > 1) ids.push("back")
+    return ids
+  }
+
+  function goBack() {
+    if (menu.stack.length > 1) menu.stack = menu.stack.slice(0, -1)
+    else menu.visible = false
   }
 
   function activate(id) {
     var entry = menu.items[id]
     if (!entry) return
     if (entry.submenu) {
-      menu.stack.push(id)
+      menu.stack = menu.stack.concat([id])
+      return
+    }
+    if (entry.action === "back") {
+      menu.goBack()
       return
     }
     menu.visible = false
     menu.stack = ["root"]
+    if (entry.popup) {
+      if (menu.ui) menu.ui.openPopup(entry.popup)
+      return
+    }
     switch (entry.action) {
     case "launcher": Config.ipc("launcher", "toggle"); break
     case "terminal": Quickshell.execDetached(Config.value(Config.tokens, "terminalApp", ["ghostty"])); break
     case "files": Quickshell.execDetached(["dolphin"]); break
     case "lock": Quickshell.execDetached(["hyprlock"]); break
-    case "logout": Quickshell.execDetached(["hyprctl", "dispatch", "exit"]); break
+    case "logout": Quickshell.execDetached(["hyprctl", "eval", "hl.dispatch(hl.dsp.exit())"]); break
     case "reboot": Quickshell.execDetached(["systemctl", "reboot"]); break
     case "shutdown": Quickshell.execDetached(["systemctl", "poweroff"]); break
     }
@@ -72,6 +100,11 @@ PanelWindow {
       menu.stack = ["root"]
     }
 
+    function openPower(): void {
+      menu.visible = true
+      menu.stack = ["root", "power"]
+    }
+
     function close(): void {
       menu.visible = false
     }
@@ -83,8 +116,7 @@ PanelWindow {
     onClicked: menu.visible = false
 
     Keys.onEscapePressed: function(event) {
-      if (menu.stack.length > 1) menu.stack.pop()
-      else menu.visible = false
+      menu.goBack()
       event.accepted = true
     }
   }

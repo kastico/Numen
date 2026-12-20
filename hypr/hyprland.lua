@@ -98,6 +98,8 @@ end
 -- Numen bindings ------------------------------------------------------------
 bind("SUPER + SPACE", "Numen launcher", "numen ipc call launcher toggle")
 bind("SUPER + A", "Numen island", "numen ipc call island toggle")
+bind("SUPER + SHIFT + M", "Numen menu", "numen ipc call menu toggle")
+bind("SUPER + SHIFT + P", "Power menu", "numen ipc call menu openPower")
 bind("SUPER + Q", "Close window", hl.dsp.window.close())
 bind("SUPER + RETURN", "Terminal", "uwsm app -- ghostty")
 bind("SUPER + SHIFT + RETURN", "Browser", "uwsm app -- firefox")
