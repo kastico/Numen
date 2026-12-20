@@ -4,12 +4,13 @@
       "id": "cast",
       "label": "Cast",
       "glyph": "󰀻",
-      "hint": "Launch and open",
+      "hint": "Launch and open your tools",
       "actions": [
         {
           "id": "app.launcher",
-          "label": "Applications",
+          "label": "Open App Launcher",
           "glyph": "󰀻",
+          "hint": "Search and open any installed app",
           "qs": [
             "launcher",
             "toggle"
@@ -17,26 +18,30 @@
         },
         {
           "id": "app.browser",
-          "label": "Browser",
+          "label": "Open Browser",
           "glyph": "󰖟",
+          "hint": "Launch your default browser",
           "open": "browser"
         },
         {
           "id": "app.terminal",
-          "label": "Terminal",
+          "label": "Open Terminal",
           "glyph": "󰆍",
+          "hint": "Launch your default terminal",
           "open": "terminal"
         },
         {
           "id": "app.files",
-          "label": "Files",
+          "label": "Open Files",
           "glyph": "󰉋",
+          "hint": "Browse files with your default file manager",
           "open": "files"
         },
         {
           "id": "app.editor",
-          "label": "Editor",
+          "label": "Open Editor",
           "glyph": "󰏫",
+          "hint": "Open your default editor",
           "open": "editor"
         }
       ]
@@ -49,14 +54,16 @@
       "actions": [
         {
           "id": "workbench.defaults",
-          "label": "Defaults",
+          "label": "Default Apps",
           "glyph": "󰒓",
+          "hint": "Choose browser, terminal, file manager and editor",
           "view": "defaults"
         },
         {
           "id": "workbench.keybindings",
-          "label": "Keybindings",
+          "label": "Keyboard Shortcuts",
           "glyph": "󰌌",
+          "hint": "Inspect live Hyprland shortcuts",
           "view": "keybindings"
         }
       ]
@@ -65,12 +72,13 @@
       "id": "attune",
       "label": "Attune",
       "glyph": "󰒲",
-      "hint": "Live lenses",
+      "hint": "Live lenses for the session",
       "actions": [
         {
           "id": "lens.display",
           "label": "Display",
           "glyph": "󰍹",
+          "hint": "Open the Display lens",
           "qs": [
             "popup",
             "open",
@@ -81,6 +89,7 @@
           "id": "lens.audio",
           "label": "Sound",
           "glyph": "󰕾",
+          "hint": "Open outputs, inputs and volumes",
           "qs": [
             "popup",
             "open",
@@ -91,6 +100,7 @@
           "id": "lens.network",
           "label": "Network",
           "glyph": "󰖟",
+          "hint": "Open Ethernet and Wi-Fi",
           "qs": [
             "popup",
             "open",
@@ -101,6 +111,7 @@
           "id": "lens.bluetooth",
           "label": "Bluetooth",
           "glyph": "󰂯",
+          "hint": "Open adapter and devices",
           "qs": [
             "popup",
             "open",
@@ -111,6 +122,7 @@
           "id": "lens.notifications",
           "label": "Notifications",
           "glyph": "󰂚",
+          "hint": "Open the notification list",
           "qs": [
             "popup",
             "open",
@@ -119,8 +131,9 @@
         },
         {
           "id": "lens.system",
-          "label": "System monitor",
+          "label": "System Monitor",
           "glyph": "󰍛",
+          "hint": "Open CPU, RAM and GPU meters",
           "qs": [
             "popup",
             "open",
@@ -129,13 +142,64 @@
         },
         {
           "id": "lens.ai",
-          "label": "AI usage",
+          "label": "AI Usage",
           "glyph": "󰚩",
+          "hint": "Open provider usage meters",
           "qs": [
             "popup",
             "open",
             "ai"
           ]
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "glyph": "󰒓",
+      "hint": "Shape Numen yourself",
+      "actions": [
+        {
+          "id": "settings.bar",
+          "label": "Bar",
+          "glyph": "󰍛",
+          "hint": "Height, padding, spacing and chip radius",
+          "view": "settings-bar"
+        },
+        {
+          "id": "settings.extensions",
+          "label": "Extensions",
+          "glyph": "󰏗",
+          "hint": "Widgets and extensions placed on the bar",
+          "view": "settings-extensions"
+        },
+        {
+          "id": "settings.menus",
+          "label": "Menus",
+          "glyph": "󰀻",
+          "hint": "Workbench and Launcher size, rows and fonts",
+          "view": "settings-menus"
+        },
+        {
+          "id": "settings.numen",
+          "label": "Numen",
+          "glyph": "󰘳",
+          "hint": "Colors, typography, borders, padding and chamfer",
+          "view": "settings-numen"
+        },
+        {
+          "id": "settings.workspaces",
+          "label": "Workspaces",
+          "glyph": "󰝥",
+          "hint": "See which apps are open in every workspace",
+          "view": "settings-workspaces"
+        },
+        {
+          "id": "settings.files",
+          "label": "Config Files",
+          "glyph": "󰉋",
+          "hint": "Open Numen, action and Hyprland config files",
+          "view": "settings-files"
         }
       ]
     },
@@ -147,8 +211,9 @@
       "actions": [
         {
           "id": "session.lock",
-          "label": "Lock",
+          "label": "Lock Screen",
           "glyph": "󰌾",
+          "hint": "Lock the session now",
           "exec": [
             "hyprlock"
           ]
@@ -157,6 +222,7 @@
           "id": "session.logout",
           "label": "Log Out",
           "glyph": "󰈆",
+          "hint": "Exit the Hyprland session",
           "exec": [
             "hyprctl",
             "eval",
@@ -167,6 +233,7 @@
           "id": "session.reboot",
           "label": "Reboot",
           "glyph": "󰜉",
+          "hint": "Restart the computer",
           "exec": [
             "systemctl",
             "reboot"
@@ -176,6 +243,7 @@
           "id": "session.shutdown",
           "label": "Shut Down",
           "glyph": "󰐥",
+          "hint": "Power off the computer",
           "exec": [
             "systemctl",
             "poweroff"
@@ -235,6 +303,14 @@
           "qs": [
             "workbench",
             "openKeybindings"
+          ]
+        },
+        {
+          "id": "ui.settings",
+          "label": "Settings menu",
+          "qs": [
+            "workbench",
+            "openSettings"
           ]
         }
       ]

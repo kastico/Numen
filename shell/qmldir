@@ -6,6 +6,11 @@ BarButton 1.0 BarButton.qml
 ChamferPanel 1.0 ChamferPanel.qml
 Launcher 1.0 Launcher.qml
 Workbench 1.0 Workbench.qml
+SettingStep 1.0 SettingStep.qml
+SettingsDetail 1.0 SettingsDetail.qml
+SettingChoice 1.0 SettingChoice.qml
+SettingToggle 1.0 SettingToggle.qml
+SettingAction 1.0 SettingAction.qml
 Meter 1.0 Meter.qml
 MiniSlider 1.0 MiniSlider.qml
 NumenMark 1.0 NumenMark.qml

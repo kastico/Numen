@@ -93,6 +93,9 @@ def run_action(action):
     if view == "keybindings":
         qs_call(["workbench", "openKeybindings"])
         return 0
+    if isinstance(view, str) and view.startswith("settings-"):
+        qs_call(["workbench", "openSettingsSection", view[len("settings-"):]])
+        return 0
     print("action: %s has no runnable handler" % action.get("id", "?"), file=sys.stderr)
     return 2
 

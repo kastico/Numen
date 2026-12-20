@@ -12,20 +12,28 @@ Numen is in early development. Features, structure and configuration may change 
 
 ## Identity
 
-Numen is an instrument for craft, not a Windows-style toolbar. Its defaults
-are ink and brass: obsidian `#0e1114`, parchment `#e6dfd1`, brass `#d6a84b`,
-verdigris `#56b7a5`, with ember reserved for urgency. Cards and menus are
-chamfered surfaces, the center is the Island (Presence), and the menu is the
-**Workbench** — a centered, keyboard-first command surface organized by intent:
+Numen is an instrument for craft, not a Windows-style toolbar. Its default
+palette is ink and red: obsidian `#0e1114`, parchment `#e6dfd1`, red accent
+`#f04a32`, with brass `#d6a84b` and verdigris `#56b7a5` available as secondary
+customization choices. Cards and menus are chamfered surfaces, the center is
+the Island (Presence), and the menu is the **Workbench** — a centered,
+keyboard-first command surface organized by intent:
 
 - **Cast** — launch and open (Applications, Browser, Terminal, Files, Editor)
 - **Shape** — defaults and keybindings
 - **Attune** — live lenses (Display, Sound, Network, Bluetooth, Notifications,
   System monitor, AI usage)
+- **Settings** — Bar, Extensions, Menus, Numen (colors, typography, surfaces,
+  motion), Workspaces and Config Files
 - **Tend** — session actions (Lock, Log Out, Reboot, Shut Down)
 
 Type to filter, Up/Down to move, Enter to act, Tab/Shift+Tab to move groups,
-Esc to go back or close.
+Ctrl+1–5 jump straight to a group, Esc goes back or closes. Settings sections
+are keyboard-adjustable too: Tab moves between rows, Left/Right changes values,
+Enter/Space activates, Esc returns.
+
+`SUPER + SHIFT + S` opens Settings directly; `SUPER + SHIFT + M/P/D/K` open the
+Workbench, Power, Defaults and Keybindings views.
 
 ## Customization
 
@@ -41,6 +49,22 @@ Numen is designed to be easy to edit and easy to make your own.
 Themes are token-driven: colors, `font.display`, `window.chamfer`, `motion`,
 `workbench`, `island`, and the ink/brass palette all live in `shell/tokens.json`
 and deep-merge with `~/.config/numen/tokens.json`.
+
+## Settings
+
+The Workbench **Settings** group is divided into clear scopes:
+
+- **Bar** — height, padding, spacing, workspace spacing, chip radius; links to the layout zones
+- **Extensions** — toggle built-in widgets, user widgets and extensions on the bar
+- **Menus** — Workbench and Launcher widths, row heights, fonts and limits
+- **Numen** — accent and background presets, all color tokens, display typeface,
+  sizes, card/row padding, icon size, row height, chamfer and motion timings
+- **Workspaces** — live list of open apps in each Hyprland workspace; Enter focuses it
+- **Config Files** — opens user overrides, shell defaults, apps, action overrides,
+  Hyprland config and config folders in your default editor/file manager
+
+All edits are written as minimal overrides in `~/.config/numen/tokens.json` and
+live-reload.
 
 ## Actions
 

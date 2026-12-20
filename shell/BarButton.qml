@@ -25,9 +25,9 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    radius: 2
+    radius: Config.value(Config.bar, "chipRadius", 2)
     color: root.active
-      ? Config.color("selectedFill", "#26d6a84b")
+      ? Config.color("selectedFill", "#26f04a32")
       : (mouse.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent")
   }
 

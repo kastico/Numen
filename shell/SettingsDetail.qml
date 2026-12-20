@@ -1,0 +1,617 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import "."
+
+// Detail pages for Workbench → Settings. Every section is a set of reusable
+// focusable controls: Tab moves between rows, Left/Right adjusts, Enter acts,
+// Esc returns to the Settings section list.
+FocusScope {
+  id: root
+
+  property var workbench
+  readonly property string section: workbench ? String(workbench.page || "") : ""
+  readonly property var barTokens: Config.tokens.bar || ({})
+  readonly property var launcherTokens: Config.tokens.launcher || ({})
+  readonly property var workbenchTokens: Config.tokens.workbench || ({})
+  readonly property var windowTokens: Config.tokens.window || ({})
+  readonly property var fontTokens: Config.tokens.font || ({})
+  readonly property var motionTokens: Config.tokens.motion || ({})
+
+  property var extensionList: []
+  property var workspaceList: []
+  property var clientList: []
+
+  readonly property var workspaceRows: buildWorkspaceRows()
+
+  width: parent ? parent.width : 0
+  implicitHeight: Math.min(content.implicitHeight, 540)
+  height: implicitHeight
+  focus: true
+
+  onSectionChanged: {
+    scroll.contentY = 0
+    if (section === "settings-extensions") refreshExtensions()
+    if (section === "settings-workspaces") refreshWorkspaces()
+  }
+  Component.onCompleted: {
+    refreshExtensions()
+    if (section === "settings-workspaces") refreshWorkspaces()
+  }
+
+  Keys.onEscapePressed: function(event) {
+    if (workbench) workbench.goBack()
+    event.accepted = true
+  }
+
+  function setToken(path, value) {
+    Quickshell.execDetached([Config.platformDir + "/settings", "set", path, String(value)])
+  }
+
+  function setAccent(color) {
+    Quickshell.execDetached([Config.platformDir + "/settings", "accent", String(color)])
+  }
+
+  function setBackground(color) {
+    Quickshell.execDetached([Config.platformDir + "/settings", "background", String(color)])
+  }
+
+  function toggleBarWidget(id) {
+    Quickshell.execDetached([Config.platformDir + "/settings", "toggle", "bar.right", String(id)])
+  }
+
+  function editFile(path) {
+    Quickshell.execDetached([Config.platformDir + "/defaults", "edit", String(path)])
+  }
+
+  function openFolder(path) {
+    Quickshell.execDetached(["xdg-open", String(path)])
+  }
+
+  function inBarRight(id) {
+    var list = Config.bar && Config.bar.right ? Config.bar.right : []
+    for (var i = 0; i < list.length; i++)
+      if (String(list[i]) === String(id)) return true
+    return false
+  }
+
+  function workspaceModeGlyph(layout) {
+    if (layout === "scrolling") return "󰝥"
+    if (layout === "floating") return "󰔶"
+    return "󱓻"
+  }
+
+  function buildWorkspaceRows() {
+    var map = ({})
+    var wsList = Array.isArray(root.workspaceList) ? root.workspaceList : []
+    for (var i = 0; i < wsList.length; i++) {
+      var w = wsList[i]
+      if (!w || w.id === undefined) continue
+      var id = Number(w.id)
+      if (id <= 0) continue
+      map[id] = {
+        id: id,
+        layout: String(w.tiledLayout || "dwindle"),
+        active: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.id === id,
+        apps: []
+      }
+    }
+    var clients = Array.isArray(root.clientList) ? root.clientList : []
+    for (var j = 0; j < clients.length; j++) {
+      var c = clients[j]
+      if (!c || !c.workspace) continue
+      var cid = Number(c.workspace.id || 0)
+      if (cid <= 0) continue
+      if (!map[cid]) {
+        map[cid] = {
+          id: cid,
+          layout: String(c.workspace.tiledLayout || "dwindle"),
+          active: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.id === cid,
+          apps: []
+        }
+      }
+      var title = String(c.title || "").trim()
+      var cls = String(c.class || c.initialClass || "").trim()
+      var label = title !== "" ? title : (cls !== "" ? cls : "Window")
+      if (cls !== "" && title !== "" && title.toLowerCase().indexOf(cls.toLowerCase()) < 0)
+        label = cls + " — " + title
+      map[cid].apps.push(label)
+    }
+    var out = []
+    for (var key in map) out.push(map[key])
+    out.sort(function(a, b) { return a.id - b.id })
+    return out
+  }
+
+  function focusWorkspace(id) {
+    var ws = String(Number(id))
+    Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.focus({ workspace = "' + ws + '" }))'])
+    if (workbench) workbench.visible = false
+  }
+
+  function refreshExtensions() {
+    if (!extProc.running) extProc.running = true
+  }
+
+  function refreshWorkspaces() {
+    if (!wsProc.running) wsProc.running = true
+    if (!clientsProc.running) clientsProc.running = true
+  }
+
+  Process {
+    id: extProc
+    command: [Config.platformDir + "/island-widgets", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          var out = []
+          var available = Array.isArray(data.available) ? data.available : []
+          for (var i = 0; i < available.length; i++) {
+            var item = available[i]
+            if (!item || !item.id) continue
+            if (item.id === "Menu" || item.id === "Workspaces" || item.id === "Island") continue
+            out.push(item)
+          }
+          root.extensionList = out
+        } catch (e) {
+          root.extensionList = []
+        }
+      }
+    }
+  }
+
+  Process {
+    id: wsProc
+    command: ["hyprctl", "workspaces", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.workspaceList = JSON.parse(text) } catch (e) { root.workspaceList = [] }
+      }
+    }
+  }
+
+  Process {
+    id: clientsProc
+    command: ["hyprctl", "clients", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.clientList = JSON.parse(text) } catch (e) { root.clientList = [] }
+      }
+    }
+  }
+
+  Timer {
+    interval: 2000
+    running: root.section === "settings-workspaces"
+    repeat: true
+    onTriggered: root.refreshWorkspaces()
+  }
+
+  Flickable {
+    id: scroll
+    anchors.fill: parent
+    contentWidth: width
+    contentHeight: content.implicitHeight
+    boundsBehavior: Flickable.StopAtBounds
+    flickableDirection: Flickable.VerticalFlick
+    clip: true
+
+    Column {
+      id: content
+      width: scroll.width - 8
+      spacing: 4
+
+      // ---------------------------------------------------------------- Bar
+      Column {
+        visible: root.section === "settings-bar"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "LAYOUT"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingStep {
+          label: "Bar height"; hint: "Outer height of the bar strip"
+          value: Config.value(root.barTokens, "height", 26); min: 22; max: 44; suffix: "px"
+          onChanged: function(next) { root.setToken("bar.height", next) }
+        }
+        SettingStep {
+          label: "Bar padding"; hint: "Space at the left and right ends"
+          value: Config.value(root.barTokens, "padding", 8); min: 0; max: 24; suffix: "px"
+          onChanged: function(next) { root.setToken("bar.padding", next) }
+        }
+        SettingStep {
+          label: "Widget spacing"; hint: "Gap between instruments"
+          value: Config.value(root.barTokens, "spacing", 6); min: 0; max: 16; suffix: "px"
+          onChanged: function(next) { root.setToken("bar.spacing", next) }
+        }
+        SettingStep {
+          label: "Workspace spacing"; hint: "Gap between workspace chips"
+          value: Config.value(root.barTokens, "workspaceSpacing", 2); min: 0; max: 12; suffix: "px"
+          onChanged: function(next) { root.setToken("bar.workspaceSpacing", next) }
+        }
+        SettingStep {
+          label: "Chip radius"; hint: "Corner softness of bar buttons and workspace hover"
+          value: Config.value(root.barTokens, "chipRadius", 2); min: 0; max: 10; suffix: "px"
+          onChanged: function(next) { root.setToken("bar.chipRadius", next) }
+        }
+        SettingAction {
+          label: "Edit bar zones"; hint: "Left, center and right lists"
+          value: "Tokens → bar.left / center / right"
+          onTriggered: root.editFile(Config.userDir + "/tokens.json")
+        }
+      }
+
+      // --------------------------------------------------------- Extensions
+      Column {
+        visible: root.section === "settings-extensions"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "BAR INSTRUMENTS"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        Text {
+          width: parent.width
+          text: "Toggle widgets and extensions on the right side of the bar. Changes apply live."
+          color: Config.color("muted", "#8b918f")
+          wrapMode: Text.WordWrap
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 10
+        }
+        Repeater {
+          model: root.extensionList
+          SettingToggle {
+            required property var modelData
+            label: modelData.title || modelData.id
+            hint: (modelData.kind === "builtin" ? "Built-in instrument" : (modelData.kind === "widget" ? "User widget" : "Extension")) + " · " + modelData.id
+            checked: root.inBarRight(modelData.id)
+            onToggled: root.toggleBarWidget(modelData.id)
+          }
+        }
+        SettingAction {
+          label: "Open extensions folder"; hint: Config.userDir + "/extensions"
+          onTriggered: root.openFolder(Config.userDir + "/extensions")
+        }
+        SettingAction {
+          label: "Island content"; hint: "Choose widgets, badges, music wings and alert toggles in the Island Settings tab"
+          onTriggered: {
+            if (root.workbench) root.workbench.visible = false
+            Quickshell.execDetached([Config.platformDir + "/action", "run", "ui.island"])
+          }
+        }
+        Text {
+          visible: root.extensionList.length === 0
+          text: "No widgets found in shell/widgets, ~/.config/numen/widgets or extensions."
+          color: Config.color("muted", "#8b918f")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 11
+        }
+      }
+
+      // ------------------------------------------------------------- Menus
+      Column {
+        visible: root.section === "settings-menus"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "WORKBENCH"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingStep {
+          label: "Width"; hint: "Workbench card width"
+          value: Config.value(root.workbenchTokens, "width", 780); min: 600; max: 1100; step: 20; suffix: "px"
+          onChanged: function(next) { root.setToken("workbench.width", next) }
+        }
+        SettingStep {
+          label: "Sidebar width"; hint: "Width of the intent group rail"
+          value: Config.value(root.workbenchTokens, "sidebarWidth", 196); min: 150; max: 280; step: 4; suffix: "px"
+          onChanged: function(next) { root.setToken("workbench.sidebarWidth", next) }
+        }
+        SettingStep {
+          label: "Row height"; hint: "Height of each command row"
+          value: Config.value(root.workbenchTokens, "rowHeight", 52); min: 40; max: 72; step: 2; suffix: "px"
+          onChanged: function(next) { root.setToken("workbench.rowHeight", next) }
+        }
+        SettingStep {
+          label: "Font size"; hint: "Command row text size"
+          value: Config.value(root.workbenchTokens, "fontSize", 15); min: 11; max: 19; suffix: "px"
+          onChanged: function(next) { root.setToken("workbench.fontSize", next) }
+        }
+        SettingStep {
+          label: "List height"; hint: "Maximum height before scrolling"
+          value: Config.value(root.workbenchTokens, "maxHeight", 540); min: 280; max: 800; step: 20; suffix: "px"
+          onChanged: function(next) { root.setToken("workbench.maxHeight", next) }
+        }
+
+        Text { text: "LAUNCHER"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingStep {
+          label: "Launcher width"; hint: "Width of the application search card"
+          value: Config.value(root.launcherTokens, "width", 720); min: 480; max: 1000; step: 20; suffix: "px"
+          onChanged: function(next) { root.setToken("launcher.width", next) }
+        }
+        SettingStep {
+          label: "Result count"; hint: "How many applications are listed"
+          value: Config.value(root.launcherTokens, "maxResults", 9); min: 5; max: 16
+          onChanged: function(next) { root.setToken("launcher.maxResults", next) }
+        }
+        SettingStep {
+          label: "Result row height"; hint: "Height of each application row"
+          value: Config.value(root.launcherTokens, "rowHeight", 40); min: 30; max: 60; step: 2; suffix: "px"
+          onChanged: function(next) { root.setToken("launcher.rowHeight", next) }
+        }
+        SettingStep {
+          label: "Result font size"; hint: "Text size in the launcher"
+          value: Config.value(root.launcherTokens, "fontSize", 15); min: 11; max: 19; suffix: "px"
+          onChanged: function(next) { root.setToken("launcher.fontSize", next) }
+        }
+      }
+
+      // ------------------------------------------------------------- Numen
+      Column {
+        visible: root.section === "settings-numen"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "COLORS"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingChoice {
+          label: "Accent"; hint: "Focus, selection and active states"
+          value: String(Config.color("accent", "#f04a32")).toLowerCase()
+          options: [
+            { value: "#f04a32", label: "Red", swatch: "#f04a32" },
+            { value: "#d6a84b", label: "Brass", swatch: "#d6a84b" },
+            { value: "#56b7a5", label: "Verdigris", swatch: "#56b7a5" },
+            { value: "#a678de", label: "Amethyst", swatch: "#a678de" }
+          ]
+          onChanged: function(next) { root.setAccent(next) }
+        }
+        SettingChoice {
+          label: "Background"; hint: "Bar and Island ink tone"
+          value: String(Config.color("background", "#0e1114")).toLowerCase()
+          options: [
+            { value: "#0e1114", label: "Ink", swatch: "#0e1114" },
+            { value: "#16191d", label: "Obsidian", swatch: "#16191d" },
+            { value: "#0b1020", label: "Midnight", swatch: "#0b1020" },
+            { value: "#14100d", label: "Espresso", swatch: "#14100d" }
+          ]
+          onChanged: function(next) { root.setBackground(next) }
+        }
+        SettingAction {
+          label: "All color tokens"; hint: "Muted, surfaces and island details"
+          value: "Edit tokens"
+          onTriggered: root.editFile(Config.userDir + "/tokens.json")
+        }
+
+        Text { text: "TYPOGRAPHY"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingChoice {
+          label: "Display typeface"; hint: "Headings, titles and group names"
+          value: Config.value(root.fontTokens, "display", "DejaVu Serif")
+          options: [
+            { value: "DejaVu Serif", label: "Serif" },
+            { value: "DejaVu Sans", label: "Sans" },
+            { value: "monospace", label: "Mono" }
+          ]
+          onChanged: function(next) { root.setToken("font.display", next) }
+        }
+        SettingStep {
+          label: "Text size"; hint: "Body text size"
+          value: Config.value(root.fontTokens, "size", 12); min: 10; max: 16; suffix: "px"
+          onChanged: function(next) { root.setToken("font.size", next) }
+        }
+        SettingStep {
+          label: "Title size"; hint: "Lens and page titles"
+          value: Config.value(root.fontTokens, "titleSize", 16); min: 13; max: 26; suffix: "px"
+          onChanged: function(next) { root.setToken("font.titleSize", next) }
+        }
+
+        Text { text: "SURFACES"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingStep {
+          label: "Card padding"; hint: "Space inside every lens and Workbench card"
+          value: Config.value(root.windowTokens, "padding", 14); min: 8; max: 24; suffix: "px"
+          onChanged: function(next) { root.setToken("window.padding", next) }
+        }
+        SettingStep {
+          label: "Row padding"; hint: "Horizontal inset for icons inside rows"
+          value: Config.value(root.windowTokens, "rowPadding", 8); min: 2; max: 16; suffix: "px"
+          onChanged: function(next) { root.setToken("window.rowPadding", next) }
+        }
+        SettingStep {
+          label: "Icon size"; hint: "Leading icon box in rows"
+          value: Config.value(root.windowTokens, "iconSize", 18); min: 14; max: 24; suffix: "px"
+          onChanged: function(next) { root.setToken("window.iconSize", next) }
+        }
+        SettingStep {
+          label: "Row height"; hint: "Default list row height"
+          value: Config.value(root.windowTokens, "rowHeight", 30); min: 24; max: 48; step: 2; suffix: "px"
+          onChanged: function(next) { root.setToken("window.rowHeight", next) }
+        }
+        SettingStep {
+          label: "Chamfer"; hint: "Cut-corner size on cards and lenses"
+          value: Config.value(root.windowTokens, "chamfer", 4); min: 0; max: 12; suffix: "px"
+          onChanged: function(next) { root.setToken("window.chamfer", next) }
+        }
+
+        Text { text: "MOTION"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        SettingStep {
+          label: "Fast motion"; hint: "Hover and small transitions"
+          value: Config.value(root.motionTokens, "fast", 120); min: 60; max: 240; step: 10; suffix: "ms"
+          onChanged: function(next) { root.setToken("motion.fast", next) }
+        }
+        SettingStep {
+          label: "Normal motion"; hint: "Menus and lenses"
+          value: Config.value(root.motionTokens, "normal", 200); min: 100; max: 400; step: 10; suffix: "ms"
+          onChanged: function(next) { root.setToken("motion.normal", next) }
+        }
+        SettingStep {
+          label: "Slow motion"; hint: "Large surface transitions"
+          value: Config.value(root.motionTokens, "slow", 280); min: 160; max: 600; step: 20; suffix: "ms"
+          onChanged: function(next) { root.setToken("motion.slow", next) }
+        }
+      }
+
+      // -------------------------------------------------------- Workspaces
+      Column {
+        visible: root.section === "settings-workspaces"
+        width: parent.width
+        spacing: 6
+
+        Text { text: "OPEN APPS PER WORKSPACE"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        Text {
+          width: parent.width
+          text: "Live from Hyprland. Enter or click a workspace to focus it."
+          color: Config.color("muted", "#8b918f")
+          wrapMode: Text.WordWrap
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 10
+        }
+
+        Repeater {
+          model: root.workspaceRows
+
+          Rectangle {
+            id: wsRow
+            required property var modelData
+
+            width: content.width
+            height: wsInner.implicitHeight + 16
+            radius: 2
+            color: wsRow.activeFocus ? Config.color("selectedFill", "#26f04a32") : (wsHover.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : Config.color("surface", "#171d21"))
+            border.width: wsRow.activeFocus ? 1 : 0
+            border.color: Config.color("accent", "#f04a32")
+            activeFocusOnTab: true
+
+            Column {
+              id: wsInner
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.leftMargin: 10
+              anchors.rightMargin: 10
+              spacing: 4
+
+              Item {
+                width: parent.width
+                height: 20
+
+                Row {
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: 8
+
+                  Text {
+                    text: wsRow.modelData.id
+                    color: Config.color("foreground", "#e6dfd1")
+                    font.family: Config.value(Config.font, "family", "monospace")
+                    font.pixelSize: 13
+                    font.bold: true
+                  }
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.workspaceModeGlyph(wsRow.modelData.layout)
+                    color: Config.color("accent", "#f04a32")
+                    font.family: Config.value(Config.font, "family", "monospace")
+                    font.pixelSize: 12
+                  }
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: wsRow.modelData.active
+                    text: "active"
+                    color: Config.color("accent", "#f04a32")
+                    font.family: Config.value(Config.font, "family", "monospace")
+                    font.pixelSize: 10
+                  }
+                }
+
+                Text {
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: wsRow.modelData.apps.length + (wsRow.modelData.apps.length === 1 ? " app" : " apps")
+                  color: Config.color("muted", "#8b918f")
+                  font.family: Config.value(Config.font, "family", "monospace")
+                  font.pixelSize: 10
+                }
+              }
+
+              Text {
+                width: parent.width
+                text: wsRow.modelData.apps.length > 0 ? wsRow.modelData.apps.join("  ·  ") : "Empty workspace"
+                color: Config.color("muted", "#8b918f")
+                wrapMode: Text.WordWrap
+                font.family: Config.value(Config.font, "family", "monospace")
+                font.pixelSize: 11
+              }
+            }
+
+            MouseArea {
+              id: wsHover
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: {
+                wsRow.forceActiveFocus()
+                root.focusWorkspace(wsRow.modelData.id)
+              }
+            }
+
+            Keys.onReturnPressed: root.focusWorkspace(wsRow.modelData.id)
+            Keys.onEnterPressed: root.focusWorkspace(wsRow.modelData.id)
+            Keys.onSpacePressed: root.focusWorkspace(wsRow.modelData.id)
+          }
+        }
+
+        Text {
+          visible: root.workspaceRows.length === 0
+          text: "No workspaces reported"
+          color: Config.color("muted", "#8b918f")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 11
+        }
+      }
+
+      // ------------------------------------------------------------ Files
+      Column {
+        visible: root.section === "settings-files"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "CONFIG FILES"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        Text {
+          width: parent.width
+          text: "Edits are live-reloaded. Files open in your default editor."
+          color: Config.color("muted", "#8b918f")
+          wrapMode: Text.WordWrap
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 10
+        }
+        SettingAction {
+          label: "User overrides"; hint: "~/.config/numen/tokens.json — your tweaks to theme, layout and spacing"
+          value: "tokens.json"
+          onTriggered: root.editFile(Config.userDir + "/tokens.json")
+        }
+        SettingAction {
+          label: "Shell defaults"; hint: "shell/tokens.json — the shipped defaults and layout"
+          value: "tokens.json"
+          onTriggered: root.editFile(Quickshell.shellPath("tokens.json"))
+        }
+        SettingAction {
+          label: "Default apps"; hint: "~/.config/numen/apps.json — browser, terminal, files, editor"
+          value: "apps.json"
+          onTriggered: root.editFile(Config.userDir + "/apps.json")
+        }
+        SettingAction {
+          label: "Action overrides"; hint: "~/.config/numen/actions.json — add or replace Workbench groups"
+          value: "actions.json"
+          onTriggered: root.editFile(Config.userDir + "/actions.json")
+        }
+        SettingAction {
+          label: "Hyprland session"; hint: "~/.config/hypr/hyprland.lua — Numen startup and shortcuts"
+          value: "hyprland.lua"
+          onTriggered: root.editFile((Quickshell.env("HOME") || "") + "/.config/hypr/hyprland.lua")
+        }
+        SettingAction {
+          label: "User config folder"; hint: "~/.config/numen — open in your file manager"
+          onTriggered: root.openFolder(Config.userDir)
+        }
+        SettingAction {
+          label: "Numen source"; hint: "shell/ — QML source and built-in widgets"
+          onTriggered: root.openFolder(Quickshell.shellPath("."))
+        }
+      }
+    }
+  }
+}

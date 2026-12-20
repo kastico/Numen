@@ -5,19 +5,21 @@ import ".."
 Item {
   id: root
 
+  property var ui
+
   implicitWidth: 22
   implicitHeight: Math.round(Config.value(Config.bar, "height", 26) * 0.78)
 
   Rectangle {
     anchors.fill: parent
     radius: Config.value(Config.bar, "chipRadius", 3)
-    color: mouse.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent"
+    color: mouse.containsMouse || (root.ui && root.ui.workbench && root.ui.workbench.visible) ? Config.color("selectedFill", "#26f04a32") : "transparent"
   }
 
   NumenMark {
     anchors.centerIn: parent
     size: 13
-    color: Config.color("accent", "#d6a84b")
+    color: Config.color("accent", "#f04a32")
   }
 
   MouseArea {
@@ -25,6 +27,9 @@ Item {
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    onClicked: Config.ipc("workbench", "toggle")
+    onClicked: {
+      if (root.ui && root.ui.workbench) root.ui.workbench.toggleFromBar()
+      else Config.ipc("workbench", "toggle")
+    }
   }
 }

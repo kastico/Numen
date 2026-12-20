@@ -28,7 +28,7 @@ PanelWindow {
   readonly property var workbenchTokens: Config.tokens.workbench || ({})
   readonly property int cardWidth: Config.value(workbenchTokens, "width", 780)
   readonly property int sidebarWidth: Config.value(workbenchTokens, "sidebarWidth", 196)
-  readonly property int rowHeight: Config.value(workbenchTokens, "rowHeight", 42)
+  readonly property int rowHeight: Config.value(workbenchTokens, "rowHeight", 52)
   readonly property int fontSize: Config.value(workbenchTokens, "fontSize", 15)
   readonly property int maxListHeight: Config.value(workbenchTokens, "maxHeight", 540)
 
@@ -48,6 +48,8 @@ PanelWindow {
 
   readonly property string pageTitle: {
     if (workbench.page === "") return workbench.currentGroup.label || ""
+    var meta = settingsMeta(workbench.page)
+    if (meta !== null) return meta.title
     if (workbench.page === "defaults") return "Defaults"
     if (workbench.page === "keybindings") return "Keybindings"
     if (workbench.page.indexOf("default-") === 0) return menuCategory(slotForPage(workbench.page)).label
@@ -56,6 +58,8 @@ PanelWindow {
 
   readonly property string pageHint: {
     if (workbench.page === "") return workbench.currentGroup.hint || ""
+    var meta = settingsMeta(workbench.page)
+    if (meta !== null) return meta.hint
     if (workbench.page === "defaults") return "Choose which app fills each role"
     if (workbench.page === "keybindings") return "Live Hyprland bindings"
     if (workbench.page.indexOf("default-") === 0) return "Installed apps for " + menuCategory(slotForPage(workbench.page)).label
@@ -63,12 +67,58 @@ PanelWindow {
   }
 
   readonly property var visibleIds: filteredIds()
+  readonly property bool isDetail: workbench.page.indexOf("settings-") === 0
 
   onVisibleChanged: {
     if (workbench.visible) {
       workbench.refreshRegistry()
       workbench.refreshKeybindings()
-      Qt.callLater(function() { search.forceActiveFocus() })
+      Qt.callLater(function() {
+        if (workbench.isDetail) settingsDetail.forceActiveFocus()
+        else search.forceActiveFocus()
+      })
+    }
+  }
+
+  onUiChanged: if (workbench.ui) workbench.ui.workbench = workbench
+
+  onPageChanged: {
+    workbench.selected = 0
+    workbench.query = ""
+    if (search.text !== "") search.text = ""
+    rightFlick.contentY = 0
+    if (workbench.visible) Qt.callLater(function() {
+      if (workbench.isDetail) settingsDetail.forceActiveFocus()
+      else search.forceActiveFocus()
+    })
+  }
+
+  Component.onCompleted: {
+    if (workbench.ui) workbench.ui.workbench = workbench
+    workbench.refreshRegistry()
+    workbench.refreshKeybindings()
+  }
+
+  Component.onDestruction: if (workbench.ui && workbench.ui.workbench === workbench) workbench.ui.workbench = null
+
+  function toggleFromBar() {
+    if (workbench.visible) {
+      workbench.visible = false
+      return
+    }
+    workbench.reset()
+    workbench.visible = true
+  }
+
+  function settingsMeta(pageName) {
+    switch (pageName) {
+    case "settings-bar": return { title: "Bar", hint: "Height, padding, spacing and chip radius" }
+    case "settings-extensions": return { title: "Extensions", hint: "Widgets and extensions placed on the bar" }
+    case "settings-menus": return { title: "Menus", hint: "Workbench and Launcher size, rows and fonts" }
+    case "settings-numen": return { title: "Numen", hint: "Colors, typography, borders, padding and chamfer" }
+    case "settings-workspaces": return { title: "Workspaces", hint: "Open apps in every workspace" }
+    case "settings-files": return { title: "Config Files", hint: "Open Numen, action and Hyprland config files" }
+    default: return null
     }
   }
 
@@ -76,10 +126,10 @@ PanelWindow {
 
   function menuCategory(slot) {
     switch (slot) {
-    case "browser": return { id: "cat:browser", label: "Browser", icon: "󰖟", slot: "browser" }
-    case "terminal": return { id: "cat:terminal", label: "Terminal", icon: "󰆍", slot: "terminal" }
-    case "files": return { id: "cat:files", label: "Files", icon: "󰉋", slot: "files" }
-    case "editor": return { id: "cat:editor", label: "Editor", icon: "󰏫", slot: "editor" }
+    case "browser": return { id: "cat:browser", label: "Default Browser", href: "Browser", hint: "App that opens links and web pages", icon: "󰖟", slot: "browser" }
+    case "terminal": return { id: "cat:terminal", label: "Default Terminal", href: "Terminal", hint: "App used for terminal shortcuts", icon: "󰆍", slot: "terminal" }
+    case "files": return { id: "cat:files", label: "Default Files", href: "Files", hint: "App that opens folders and files", icon: "󰉋", slot: "files" }
+    case "editor": return { id: "cat:editor", label: "Default Editor", href: "Editor", hint: "App that opens text files", icon: "󰏫", slot: "editor" }
     default: return { id: "", label: "", icon: "", slot: "" }
     }
   }
@@ -237,6 +287,7 @@ PanelWindow {
       if (!action) return null
       return {
         label: action.label || action.id,
+        hint: action.hint || "",
         icon: action.glyph || "",
         action: action,
         value: action.value !== undefined ? String(action.value) : undefined
@@ -247,6 +298,7 @@ PanelWindow {
       var info = menuCategory(id.slice(4))
       return {
         label: info.label,
+        hint: info.hint,
         icon: info.icon,
         category: info.slot,
         value: Config.appName(info.slot)
@@ -290,7 +342,7 @@ PanelWindow {
       if (id === "back") continue
       var entry = workbench.itemFor(id)
       if (!entry) continue
-      var hay = (String(entry.label || "") + " " + String(entry.value || "")).toLowerCase()
+      var hay = (String(entry.label || "") + " " + String(entry.value || "") + " " + String(entry.hint || "")).toLowerCase()
       if (hay.indexOf(q) >= 0) out.push(id)
     }
     return out
@@ -420,11 +472,6 @@ PanelWindow {
     }
   }
 
-  Component.onCompleted: {
-    workbench.refreshRegistry()
-    workbench.refreshKeybindings()
-  }
-
   IpcHandler {
     target: "workbench"
 
@@ -471,6 +518,20 @@ PanelWindow {
       workbench.refreshKeybindings()
     }
 
+    function openSettings(): void {
+      workbench.reset()
+      workbench.group = "settings"
+      workbench.visible = true
+    }
+
+    function openSettingsSection(section: string): void {
+      if (section !== "bar" && section !== "extensions" && section !== "menus" && section !== "numen" && section !== "workspaces" && section !== "files") return
+      workbench.reset()
+      workbench.group = "settings"
+      workbench.page = "settings-" + section
+      workbench.visible = true
+    }
+
     function setDefault(slot: string, id: string): void {
       if (slot !== "browser" && slot !== "terminal" && slot !== "files" && slot !== "editor") return
       Config.setApp(slot, id)
@@ -501,7 +562,7 @@ PanelWindow {
     width: workbench.cardWidth
     height: main.height + card.contentPadding * 2
 
-    Row {
+    Item {
       id: main
       anchors.top: parent.top
       anchors.left: parent.left
@@ -514,6 +575,8 @@ PanelWindow {
       // Left rail: intent groups
       Column {
         id: sidebar
+        anchors.top: parent.top
+        anchors.left: parent.left
         width: workbench.sidebarWidth
         spacing: 2
 
@@ -527,12 +590,12 @@ PanelWindow {
             anchors.leftMargin: card.rowPadding
             spacing: 8
 
-            NumenMark { width: 14; height: 14; size: 14; color: Config.color("accent", "#d6a84b") }
+            NumenMark { width: 14; height: 14; size: 14; color: Config.color("accent", "#f04a32") }
 
             Text {
               anchors.verticalCenter: parent.verticalCenter
               text: "NUMEN"
-              color: Config.color("accent", "#d6a84b")
+              color: Config.color("accent", "#f04a32")
               font.family: Config.value(Config.font, "display", "DejaVu Serif")
               font.pixelSize: 13
               font.letterSpacing: 2
@@ -553,7 +616,7 @@ PanelWindow {
             radius: 2
             color: groupHover.containsMouse && !groupRow.current
               ? Config.color("hoverFill", "#14e6dfd1")
-              : (groupRow.current ? Config.color("selectedFill", "#26d6a84b") : "transparent")
+              : (groupRow.current ? Config.color("selectedFill", "#26f04a32") : "transparent")
 
             Rectangle {
               visible: groupRow.current
@@ -561,7 +624,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: 2
               height: 22
-              color: Config.color("accent", "#d6a84b")
+              color: Config.color("accent", "#f04a32")
             }
 
             Text {
@@ -571,7 +634,7 @@ PanelWindow {
               width: card.iconSize
               horizontalAlignment: Text.AlignHCenter
               text: groupRow.modelData.glyph || ""
-              color: groupRow.current ? Config.color("accent", "#d6a84b") : Config.color("muted", "#8b918f")
+              color: groupRow.current ? Config.color("accent", "#f04a32") : Config.color("muted", "#8b918f")
               font.family: Config.value(Config.font, "family", "monospace")
               font.pixelSize: 15
             }
@@ -603,7 +666,7 @@ PanelWindow {
           anchors.left: parent.left
           anchors.leftMargin: card.rowPadding
           wrapMode: Text.WordWrap
-          text: "Altar / craft keyboard-driven. Tab moves between groups."
+          text: "Type to filter · Tab groups · Ctrl+1–5 jumps · Enter acts · Esc backs out."
           color: Config.color("muted", "#8b918f")
           font.family: Config.value(Config.font, "family", "monospace")
           font.pixelSize: 9
@@ -612,6 +675,9 @@ PanelWindow {
       }
 
       Rectangle {
+        id: mainDivider
+        anchors.top: parent.top
+        anchors.left: sidebar.right
         width: 1
         height: parent.height
         color: Config.color("border", "#2a3035")
@@ -619,9 +685,10 @@ PanelWindow {
 
       Column {
         id: rightColumn
-        width: parent.width - sidebar.width - 1 - 20
-        anchors.left: sidebar.right
+        anchors.top: parent.top
+        anchors.left: mainDivider.right
         anchors.leftMargin: 20
+        width: parent.width - sidebar.width - 1 - 20
         spacing: 10
 
         Row {
@@ -649,12 +716,13 @@ PanelWindow {
         }
 
         Rectangle {
+          visible: !workbench.isDetail
           width: parent.width
           height: 34
           radius: 2
           color: Config.color("surface", "#171d21")
           border.width: 1
-          border.color: search.activeFocus ? Config.color("accent", "#d6a84b") : Config.color("border", "#2a3035")
+          border.color: search.activeFocus ? Config.color("accent", "#f04a32") : Config.color("border", "#2a3035")
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
@@ -674,7 +742,7 @@ PanelWindow {
             anchors.right: parent.right
             anchors.rightMargin: 10
             color: Config.color("foreground", "#e6dfd1")
-            selectionColor: Config.color("accent", "#d6a84b")
+            selectionColor: Config.color("accent", "#f04a32")
             font.family: Config.value(Config.font, "family", "monospace")
             font.pixelSize: 13
             onTextChanged: {
@@ -698,6 +766,10 @@ PanelWindow {
               } else if (event.key === Qt.Key_Tab) {
                 workbench.nextGroup((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
                 event.accepted = true
+              } else if ((event.modifiers & Qt.ControlModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_5) {
+                var idx = event.key - Qt.Key_1
+                if (idx < workbench.groups.length) workbench.setGroup(workbench.groups[idx].id)
+                event.accepted = true
               }
             }
 
@@ -712,6 +784,7 @@ PanelWindow {
         }
 
         Item {
+          visible: !workbench.isDetail
           width: parent.width
           height: 1
 
@@ -723,6 +796,7 @@ PanelWindow {
 
         Flickable {
           id: rightFlick
+          visible: !workbench.isDetail
           width: parent.width
           height: Math.min(rightList.implicitHeight, workbench.maxListHeight)
           contentWidth: width
@@ -752,8 +826,8 @@ PanelWindow {
                 height: workbench.rowHeight
                 radius: 2
                 color: rowHover.containsMouse
-                  ? (row.isSelected ? Config.color("selectedFill", "#26d6a84b") : Config.color("hoverFill", "#14e6dfd1"))
-                  : (row.isSelected ? Config.color("selectedFill", "#26d6a84b") : "transparent")
+                  ? (row.isSelected ? Config.color("selectedFill", "#26f04a32") : Config.color("hoverFill", "#14e6dfd1"))
+                  : (row.isSelected ? Config.color("selectedFill", "#26f04a32") : "transparent")
 
                 Rectangle {
                   visible: row.isSelected
@@ -761,7 +835,7 @@ PanelWindow {
                   anchors.verticalCenter: parent.verticalCenter
                   width: 2
                   height: parent.height - 10
-                  color: Config.color("accent", "#d6a84b")
+                  color: Config.color("accent", "#f04a32")
                 }
 
                 Image {
@@ -784,12 +858,12 @@ PanelWindow {
                   width: card.iconSize
                   horizontalAlignment: Text.AlignHCenter
                   text: row.entry ? (row.entry.icon || "") : ""
-                  color: row.isSelected ? Config.color("accent", "#d6a84b") : Config.color("muted", "#8b918f")
+                  color: row.isSelected ? Config.color("accent", "#f04a32") : Config.color("muted", "#8b918f")
                   font.family: Config.value(Config.font, "family", "monospace")
                   font.pixelSize: workbench.fontSize
                 }
 
-                Text {
+                Column {
                   anchors.verticalCenter: parent.verticalCenter
                   anchors.left: parent.left
                   anchors.leftMargin: card.textInset
@@ -797,13 +871,28 @@ PanelWindow {
                   anchors.rightMargin: card.rowPadding
                     + (row.hasValue ? row.valueWidth + 6 : 0)
                     + (row.hasSubmenu ? 18 : 0)
-                  elide: Text.ElideRight
-                  text: row.entry ? (row.entry.label || "") : ""
-                  color: row.entry && row.entry.selected
-                    ? Config.color("accent", "#d6a84b")
-                    : Config.color("foreground", "#e6dfd1")
-                  font.family: Config.value(Config.font, "family", "monospace")
-                  font.pixelSize: workbench.fontSize
+                  spacing: 1
+
+                  Text {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: row.entry ? (row.entry.label || "") : ""
+                    color: row.entry && row.entry.selected
+                      ? Config.color("accent", "#f04a32")
+                      : Config.color("foreground", "#e6dfd1")
+                    font.family: Config.value(Config.font, "family", "monospace")
+                    font.pixelSize: workbench.fontSize
+                  }
+
+                  Text {
+                    width: parent.width
+                    visible: row.entry && row.entry.hint !== undefined && row.entry.hint !== ""
+                    elide: Text.ElideRight
+                    text: row.entry && row.entry.hint ? row.entry.hint : ""
+                    color: Config.color("muted", "#8b918f")
+                    font.family: Config.value(Config.font, "family", "monospace")
+                    font.pixelSize: Math.max(10, workbench.fontSize - 4)
+                  }
                 }
 
                 Text {
@@ -856,6 +945,12 @@ PanelWindow {
               font.pixelSize: 12
             }
           }
+        }
+
+        SettingsDetail {
+          id: settingsDetail
+          visible: workbench.isDetail
+          workbench: workbench
         }
       }
     }

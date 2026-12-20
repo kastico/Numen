@@ -86,7 +86,7 @@ Row {
 
       Rectangle {
         anchors.fill: parent
-        radius: 2
+        radius: Config.value(Config.bar, "chipRadius", 2)
         color: hover.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent"
       }
 
@@ -110,7 +110,7 @@ Row {
           anchors.verticalCenter: parent.verticalCenter
           visible: chip.active
           text: root.modeGlyph(root.activeMode)
-          color: Config.color("accent", "#d6a84b")
+          color: Config.color("accent", "#f04a32")
           font.family: Config.value(Config.font, "family", "monospace")
           font.pixelSize: Config.value(Config.font, "size", 12)
         }
@@ -123,7 +123,7 @@ Row {
         width: Math.max(10, parent.width - 8)
         height: 2
         radius: 1
-        color: Config.color("accent", "#d6a84b")
+        color: Config.color("accent", "#f04a32")
       }
 
       MouseArea {
