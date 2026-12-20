@@ -30,6 +30,7 @@ PanelWindow {
     case "system": return "SystemPopup.qml"
     case "display": return "DisplayPopup.qml"
     case "ai": return "AiUsagePopup.qml"
+    case "sandboxes": return "SandboxesPopup.qml"
     default: return ""
     }
   }

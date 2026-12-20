@@ -4,6 +4,7 @@ function titleFor(id, fallback) {
   var s = String(id || "")
   switch (s) {
   case "AiUsage": return "AI usage"
+  case "Sandboxes": return "Sandboxes"
   case "System": return "System"
   case "Display": return "Display"
   case "Bluetooth": return "Bluetooth"
@@ -26,6 +27,7 @@ function glyphFor(id) {
   var s = String(id || "")
   switch (s) {
   case "AiUsage": return "󰚩"
+  case "Sandboxes": return "󰒃"
   case "System": return "󰍛"
   case "Display": return "󰍹"
   case "Bluetooth": return "󰂯"

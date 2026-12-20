@@ -13,6 +13,7 @@ QtObject {
 
   property var stats: ({ cpu: 0, ram: { percent: 0, usedMb: 0, totalMb: 0 }, gpu: { percent: null } })
   property var agents: []
+  property var sandboxes: []
   property var aiProviders: []
   property string workspaceMode: "dwindle"
   property int workspaceId: -1
@@ -23,6 +24,10 @@ QtObject {
 
   function refreshAgents() {
     if (!agentsProc.running) agentsProc.running = true
+  }
+
+  function refreshSandboxes() {
+    if (!sandboxProc.running) sandboxProc.running = true
   }
 
   function refreshWorkspaceMode() {
@@ -77,6 +82,21 @@ QtObject {
     repeat: true
     triggeredOnStart: true
     onTriggered: root.refreshAgents()
+  }
+
+  // Sandboxes are refreshed on demand (bar popup, Workbench page), not polled.
+  property Process sandboxProc: Process {
+    command: [Config.platformDir + "/sandbox", "list", "--json"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          if (data && Array.isArray(data.sandboxes)) root.sandboxes = data.sandboxes
+        } catch (e) {
+          console.warn("Numen: invalid sandbox list: " + e)
+        }
+      }
+    }
   }
 
   // Workspace layout mode, shared by every screen's workspace chip.

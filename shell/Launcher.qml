@@ -159,6 +159,7 @@ PanelWindow {
     case "System": return "system"
     case "Display": return "display"
     case "AiUsage": return "ai"
+    case "Sandboxes": return "sandboxes"
     default: return ""
     }
   }

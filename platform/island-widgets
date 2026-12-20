@@ -20,6 +20,7 @@ USER_EXTENSIONS = os.path.join(CONFIG_DIR, "numen", "extensions")
 
 TITLES = {
     "AiUsage": "AI usage",
+    "Sandboxes": "Sandboxes",
     "System": "System",
     "Display": "Display",
     "Bluetooth": "Bluetooth",

@@ -134,6 +134,18 @@ def sandbox():
         assert sandbox("unshare", "smoke", str(shared)).returncode == 0, "unshare failed"
         shown = json.loads(sandbox("show", "smoke", "--json").stdout)
         assert shown["shares"] == [], "unshare did not drop the mount"
+        sandbox("gui", "smoke", "on")
+        shown = json.loads(sandbox("show", "smoke", "--json").stdout)
+        assert shown["gui"] is True, "gui share not recorded"
+        sandbox("gui", "smoke", "off")
+        sandbox("start", "smoke")
+        try:
+            shown = json.loads(sandbox("show", "smoke", "--json").stdout)
+            assert shown["session"]["running"] is True, "headless session did not start"
+        finally:
+            sandbox("stop", "smoke")
+        shown = json.loads(sandbox("show", "smoke", "--json").stdout)
+        assert shown["session"]["running"] is False, "headless session did not stop"
 
 
 def sessions():

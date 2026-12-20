@@ -20,7 +20,6 @@ PanelWindow {
   property int selected: 0
   property var registry: ({ groups: [] })
   property var keybindings: []
-  property var sandboxes: []
   property string sandboxName: ""
 
   visible: false
@@ -183,7 +182,7 @@ PanelWindow {
   }
 
   function refreshSandboxes() {
-    if (!sandboxProc.running) sandboxProc.running = true
+    Services.refreshSandboxes()
   }
 
   function runSandbox(args) {
@@ -193,8 +192,8 @@ PanelWindow {
   }
 
   function sandboxByName(name) {
-    for (var i = 0; i < workbench.sandboxes.length; i++)
-      if (workbench.sandboxes[i] && workbench.sandboxes[i].name === name) return workbench.sandboxes[i]
+    for (var i = 0; i < Services.sandboxes.length; i++)
+      if (Services.sandboxes[i] && Services.sandboxes[i].name === name) return Services.sandboxes[i]
     return null
   }
 
@@ -374,7 +373,7 @@ PanelWindow {
     if (workbench.page === "sandboxes") {
       var sandboxIds = []
       if (workbench.query.trim() !== "") sandboxIds.push("sandbox:new")
-      for (var s = 0; s < workbench.sandboxes.length; s++) sandboxIds.push("sandbox:" + workbench.sandboxes[s].name)
+      for (var s = 0; s < Services.sandboxes.length; s++) sandboxIds.push("sandbox:" + Services.sandboxes[s].name)
       sandboxIds.push("back")
       return sandboxIds
     }
@@ -385,6 +384,7 @@ PanelWindow {
       if (current) {
         detailIds.push("sb:enter")
         detailIds.push("sb:net")
+        detailIds.push("sb:gui")
         detailIds.push("sb:access")
         detailIds.push("sb:writable")
         detailIds.push("sb:readonly")
@@ -514,6 +514,18 @@ PanelWindow {
       }
     }
 
+    if (id === "sb:gui") {
+      var guiSandbox = workbench.sandboxByName(workbench.sandboxName)
+      var guiOn = guiSandbox && guiSandbox.gui
+      return {
+        label: "Host display",
+        value: guiOn ? "on" : "off",
+        hint: guiOn ? "Enter to stop sharing the display" : "Enter to open apps on the host",
+        icon: "󰍹",
+        sandboxGui: true
+      }
+    }
+
     if (id === "sb:access") {
       var accessSandbox = workbench.sandboxByName(workbench.sandboxName)
       var access = accessSandbox ? accessSandbox.permissions : null
@@ -621,11 +633,6 @@ PanelWindow {
       if (hay.indexOf(q) >= 0) out.push(id)
     }
     return out
-  }
-
-  function clampSelection() {
-    var count = workbench.visibleIds.length
-    workbench.selected = count > 0 ? Math.max(0, Math.min(workbench.selected, count - 1)) : 0
   }
 
   function moveSelection(delta) {
@@ -739,6 +746,12 @@ PanelWindow {
       return
     }
 
+    if (entry.sandboxGui) {
+      var guiTarget = workbench.sandboxByName(workbench.sandboxName)
+      if (guiTarget) workbench.runSandbox(["gui", workbench.sandboxName, guiTarget.gui ? "off" : "on"])
+      return
+    }
+
     if (entry.sandboxNetwork) {
       var netTarget = workbench.sandboxByName(workbench.sandboxName)
       if (netTarget) workbench.runSandbox(["network", workbench.sandboxName, netTarget.offline ? "on" : "off"])
@@ -812,22 +825,6 @@ PanelWindow {
     command: ["hyprctl", "binds", "-j"]
     stdout: StdioCollector {
       onStreamFinished: workbench.keybindings = workbench.parseBindings(text)
-    }
-  }
-
-  Process {
-    id: sandboxProc
-    command: [Config.platformDir + "/sandbox", "list", "--json"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          var data = JSON.parse(text)
-          workbench.sandboxes = data && Array.isArray(data.sandboxes) ? data.sandboxes : []
-          workbench.clampSelection()
-        } catch (e) {
-          console.warn("Numen Workbench: invalid sandbox list")
-        }
-      }
     }
   }
 

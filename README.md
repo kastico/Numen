@@ -246,6 +246,10 @@ numen sandbox show myproj
 numen sandbox share myproj ~/datasets --rw     # add a mount (remembered)
 numen sandbox unshare myproj ~/datasets        # drop it
 numen sandbox network myproj off               # cut the network
+numen sandbox gui myproj on                    # let apps open on the host display
+numen sandbox start myproj                    # headless session (no terminal)
+numen sandbox attach myproj                   # join it from this terminal
+numen sandbox stop myproj
 numen sandbox rm myproj
 ```
 
@@ -256,11 +260,18 @@ A sandbox is `~/.local/share/numen/sandboxes/<name>/`: `home/` is mounted as
 saved in the sandbox's `meta.json`, so the next run keeps them. Environment
 variables (API keys included) are inherited.
 
-The Workbench **Sandboxes** row lists every sandbox with its network state,
-installed tools, shares and running agents; Enter opens a detail page with what
-it can write and read, what is hidden, the network toggle, every share and any
-live agent inside. Typing a name creates one. Sandboxed agent sessions also get
-a sandbox chip in the Island's Agents page.
+The **Sandboxes** bar widget (enable it in Settings → Extensions) opens a lens
+with every sandbox, its state and what it shares; click one to enter it. The
+Workbench **Sandboxes** row lists the same and opens a detail page with what it
+can write and read, what is hidden, the display and network toggles, every share
+and any live agent inside. Typing a name creates one. Sandboxed agent sessions
+also get a sandbox chip in the Island's Agents page.
+
+`start` keeps a detached sandbox alive (a session) so `attach` can join the same
+namespaces from your terminal; `open` attaches automatically while a session is
+live. With `gui on`, Wayland/X11, the session bus and audio are shared so apps
+built or installed inside can open windows on the host - useful for testing,
+but it weakens the isolation, so it is off by default.
 
 The **AI Sandbox** row in the Workbench AI group opens a sandboxed terminal, and
 Bubblewrap can be installed from **Settings → Dev Tools**.

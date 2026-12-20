@@ -9,6 +9,9 @@
 #   sandbox share <name> SRC[:DEST] [--rw]
 #   sandbox unshare <name> DEST
 #   sandbox network <name> on|off
+#   sandbox start <name> [options] [-- CMD...]   headless session (tmux)
+#   sandbox attach <name>                        join it from a terminal
+#   sandbox stop <name>                          end it
 #
 # A sandbox lives in $XDG_DATA_HOME/numen/sandboxes/<name> with a persistent
 # `home/` (mounted as $HOME) and `work/` (the working directory), plus a
@@ -24,7 +27,9 @@ import json
 import os
 import pwd
 import re
+import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -108,6 +113,7 @@ def load_meta(name):
     return {
         "work": data.get("work") if isinstance(data.get("work"), str) else "",
         "offline": data.get("offline") is True,
+        "gui": data.get("gui") is True,
         "shares": shares,
     }
 
@@ -142,6 +148,10 @@ def apply_overrides(meta, args):
         meta["offline"] = True
     if getattr(args, "online", False):
         meta["offline"] = False
+    if getattr(args, "gui", False):
+        meta["gui"] = True
+    if getattr(args, "no_gui", False):
+        meta["gui"] = False
     for raw in getattr(args, "ro", []) or []:
         set_share(meta, raw, "ro")
     for raw in getattr(args, "rw", []) or []:
@@ -163,14 +173,16 @@ def shell_command():
     return [shell] if Path(shell).is_file() and str(shell).startswith(("/usr/", "/bin/")) else ["/bin/sh"]
 
 
-def bwrap_argv(name, meta, command=None):
+def bwrap_argv(name, meta, command=None, detach=False):
     if not shutil.which("bwrap"):
         raise SystemExit("sandbox: bubblewrap (bwrap) is required; install it from Settings → Dev Tools")
     root = ensure_sandbox(name)
     target = work_path(name, meta)
     prepare_home(name)
     home = user_home()
-    argv = ["bwrap", "--unshare-all", "--die-with-parent"]
+    argv = ["bwrap", "--unshare-all"]
+    if not detach:
+        argv += ["--die-with-parent"]
     if not meta["offline"]:
         argv += ["--share-net"]
     argv += [
@@ -195,8 +207,18 @@ def bwrap_argv(name, meta, command=None):
         "--setenv", "XDG_STATE_HOME", str(home / ".local/state"),
         "--setenv", "XDG_CACHE_HOME", str(home / ".cache"),
     ]
-    for variable in HIDDEN_ENV:
+    hidden = ["SSH_AUTH_SOCK"] if meta["gui"] else HIDDEN_ENV
+    for variable in hidden:
         argv += ["--unsetenv", variable]
+    if meta["gui"]:
+        runtime = os.environ.get("XDG_RUNTIME_DIR")
+        if runtime and Path(runtime).is_dir():
+            argv += ["--bind", runtime, runtime]
+        if Path("/tmp/.X11-unix").is_dir():
+            argv += ["--ro-bind", "/tmp/.X11-unix", "/tmp/.X11-unix"]
+        xauthority = os.environ.get("XAUTHORITY")
+        if xauthority and Path(xauthority).is_file():
+            argv += ["--ro-bind", xauthority, xauthority]
     for share in meta["shares"]:
         flag = "--bind" if share["mode"] == "rw" else "--ro-bind"
         argv += [flag, share["path"], share["dest"]]
@@ -218,8 +240,13 @@ def open_shell(args):
     meta = apply_overrides(load_meta(args.name), args)
     save_meta(args.name, meta)
     command = strip_separator(args.cmd)
+    if not command and session_state(args.name)["running"]:
+        # A headless session is live: join it instead of starting a twin.
+        target = [str(HERE / "sandbox"), "attach", args.name]
+    else:
+        target = bwrap_argv(args.name, meta, command or None)
     subprocess.Popen(
-        [str(HERE / "defaults"), "terminal", *bwrap_argv(args.name, meta, command or None)],
+        [str(HERE / "defaults"), "terminal", *target],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -322,10 +349,124 @@ def permissions(name, meta):
         "readonly": ["/usr", "/etc"]
             + [share["dest"] for share in meta["shares"] if share["mode"] == "ro"],
         "ephemeral": ["/tmp", "/run"],
-        "hidden": ["host home", "/run", "display", "dbus", "ssh agent"],
+        "hidden": ["host home", "/run", "ssh agent"]
+            + ([] if meta["gui"] else ["display", "dbus"]),
         "network": not meta["offline"],
+        "gui": meta["gui"],
         "capabilities": [],
     }
+
+
+def session_pidfile(name):
+    return sandbox_path(name) / "session.pid"
+
+
+def session_pid(name):
+    try:
+        return int(session_pidfile(name).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def pid_alive(pid):
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def sandbox_init_pid(pid):
+    # bwrap forks an init process inside the new pid namespace; nsenter must
+    # target that process, not the outer bwrap that owns it.
+    children = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        stat = read_text("/proc/%s/stat" % entry).decode("utf-8", "replace")
+        try:
+            ppid = int(stat[stat.rfind(")") + 2:].split()[1])
+        except (ValueError, IndexError):
+            continue
+        children.setdefault(ppid, []).append(int(entry))
+    try:
+        own_pid_ns = os.readlink("/proc/self/ns/pid")
+    except OSError:
+        own_pid_ns = ""
+    queue = [pid]
+    while queue:
+        current = queue.pop(0)
+        try:
+            if os.readlink("/proc/%d/ns/pid" % current) != own_pid_ns:
+                return current
+        except OSError:
+            pass
+        queue.extend(children.get(current, []))
+    return pid
+
+
+def session_state(name):
+    pid = session_pid(name)
+    return {"pid": pid, "running": pid_alive(pid)}
+
+
+def start_session(args):
+    # A detached bwrap owns the namespaces; attach joins them with nsenter.
+    # No tmux, no extra dependency.
+    state = session_state(args.name)
+    if state["running"]:
+        raise SystemExit("sandbox: %s already has a session (pid %d); attach with: numen sandbox attach %s"
+                         % (args.name, state["pid"], args.name))
+    meta = apply_overrides(load_meta(args.name), args)
+    save_meta(args.name, meta)
+    command = strip_separator(args.cmd) or ["sleep", "infinity"]
+    argv = bwrap_argv(args.name, meta, command, detach=True)
+    log_path = sandbox_path(args.name) / "session.log"
+    with open(log_path, "ab") as log:
+        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    session_pidfile(args.name).write_text(str(proc.pid), encoding="utf-8")
+    print("started %s (pid %d)" % (args.name, proc.pid))
+    print("attach: numen sandbox attach " + args.name)
+    return 0
+
+
+def attach_session(name):
+    state = session_state(name)
+    if not state["running"]:
+        raise SystemExit("sandbox: no running session for %s; start it with: numen sandbox start %s" % (name, name))
+    if not sys.stdin.isatty():
+        raise SystemExit("sandbox: attach needs a terminal")
+    meta = load_meta(name)
+    # -n only when the sandbox has its own net namespace; joining the host one
+    # is not permitted from a nested user namespace.
+    namespaces = ["-U", "-m", "-p", "-i", "-u"] + (["-n"] if meta["offline"] else [])
+    shell = shlex.quote(shell_command()[0])
+    argv = ["nsenter", "-t", str(sandbox_init_pid(state["pid"]))] + namespaces + [
+        "--preserve-credentials", "--", "/bin/sh", "-c",
+        "cd /work 2>/dev/null; exec " + shell,
+    ]
+    return subprocess.call(argv)
+
+
+def stop_session(name):
+    pid = session_pid(name)
+    if pid_alive(pid):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        for _ in range(20):
+            if not pid_alive(pid):
+                break
+            time.sleep(0.1)
+    try:
+        session_pidfile(name).unlink()
+    except OSError:
+        pass
+    print("stopped " + name)
+    return 0
 
 
 def entry(name):
@@ -338,10 +479,12 @@ def entry(name):
         "work": meta["work"] or str(root / "work"),
         "offline": meta["offline"],
         "network": not meta["offline"],
+        "gui": meta["gui"],
         "shares": meta["shares"],
         "permissions": permissions(name, meta),
         "installed": installed(name),
         "running": running(name),
+        "session": session_state(name),
     }
 
 
@@ -373,6 +516,7 @@ def show_sandbox(name, as_json):
     print("home    " + data["home"])
     print("work    " + data["work"])
     print("network " + ("off" if data["offline"] else "on"))
+    print("gui     " + ("on" if data["gui"] else "off"))
     access = data["permissions"]
     print("access  %s (uid %d), no capabilities" % (access["user"], access["uid"]))
     print("write   " + ", ".join(access["writable"]))
@@ -435,6 +579,14 @@ def unshare_path(name, dest):
     return 0
 
 
+def set_gui(name, value):
+    meta = load_meta(name)
+    meta["gui"] = value == "on"
+    save_meta(name, meta)
+    print(json.dumps(entry(name), indent=2, ensure_ascii=False))
+    return 0
+
+
 def set_network(name, value):
     meta = load_meta(name)
     meta["offline"] = value == "off"
@@ -448,6 +600,8 @@ def add_run_options(parser, name_optional=False):
     parser.add_argument("--work", metavar="DIR", help="use DIR as /work and remember it")
     parser.add_argument("--offline", action="store_true", help="no network inside (remembered)")
     parser.add_argument("--online", action="store_true", help="restore network (remembered)")
+    parser.add_argument("--gui", action="store_true", help="share the display, session bus and audio (remembered)")
+    parser.add_argument("--no-gui", action="store_true", help="stop sharing the display (remembered)")
     parser.add_argument("--ro", action="append", default=[], metavar="SRC[:DEST]", help="extra read-only share (remembered)")
     parser.add_argument("--rw", action="append", default=[], metavar="SRC[:DEST]", help="extra read-write share (remembered)")
     parser.add_argument("cmd", nargs="*", help="command to run after -- (default: your shell)")
@@ -489,6 +643,19 @@ def parser():
     network = sub.add_parser("network", help="turn the sandbox network on or off")
     network.add_argument("name")
     network.add_argument("value", choices=("on", "off"))
+
+    gui = sub.add_parser("gui", help="share the host display with the sandbox")
+    gui.add_argument("name")
+    gui.add_argument("value", choices=("on", "off"))
+
+    start = sub.add_parser("start", help="start a headless session (tmux)")
+    add_run_options(start)
+
+    attach = sub.add_parser("attach", help="join a headless session from a terminal")
+    attach.add_argument("name")
+
+    stop = sub.add_parser("stop", help="end a headless session")
+    stop.add_argument("name")
     return root
 
 
@@ -512,6 +679,14 @@ def main():
         return unshare_path(args.name, args.dest)
     if args.command == "network":
         return set_network(args.name, args.value)
+    if args.command == "gui":
+        return set_gui(args.name, args.value)
+    if args.command == "start":
+        return start_session(args)
+    if args.command == "attach":
+        return attach_session(args.name)
+    if args.command == "stop":
+        return stop_session(args.name)
     return 2
 
 
