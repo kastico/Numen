@@ -22,13 +22,16 @@ keyboard-first command surface organized by intent:
 - **Cast** — launch and open (Applications, Browser, Terminal, Files, Editor)
 - **Shape** — defaults and keybindings
 - **Scry** — live lenses (Display, Sound, Network, Bluetooth, Notifications,
-  System monitor, AI usage)
+  System monitor)
+- **AI** — AI usage meters, plus coding agents and local AI installs
+- **Forge** — dev tools by category: C/C++, Python, Qt, languages, shells and
+  terminal, all in one searchable page
 - **Settings** — Bar, Extensions, Menus, Numen (colors, typography, surfaces,
   motion), Workspaces and Config Files
 - **Tend** — session actions (Lock, Log Out, Reboot, Shut Down)
 
 Type to filter, Up/Down to move, Enter to act, Tab/Shift+Tab to move groups,
-Ctrl+1–5 jump straight to a group, Esc goes back or closes. Settings sections
+Ctrl+1–9 jump straight to a group, Esc goes back or closes. Settings sections
 are keyboard-adjustable too: Tab moves between rows, Left/Right changes values,
 Enter/Space activates, Esc returns.
 
@@ -45,6 +48,8 @@ Numen is designed to be easy to edit and easy to make your own.
 - `shell/actions.json`: Workbench actions, grouped by intent; user overrides in
   `~/.config/numen/actions.json` replace a group or append a new one
 - `~/.config/numen/apps.json`: default applications chosen in Shape → Defaults
+- `platform/dev-tools.json`: development tools offered in Settings → Dev Tools
+  (distro packages, npm packages or uv tools)
 
 Themes are token-driven: colors, `font.display`, `window.chamfer`, `motion`,
 `workbench`, `island`, and the ink/brass palette all live in `shell/tokens.json`

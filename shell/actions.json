@@ -139,7 +139,15 @@
             "open",
             "system"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "label": "AI",
+      "glyph": "󰚩",
+      "hint": "Agents, tools and usage",
+      "actions": [
         {
           "id": "lens.ai",
           "label": "AI Usage",
@@ -150,6 +158,77 @@
             "open",
             "ai"
           ]
+        },
+        {
+          "id": "ai.tools",
+          "label": "AI Agents & Tools",
+          "glyph": "󰧑",
+          "hint": "Install coding agents and local AI",
+          "view": "settings-devtools",
+          "filter": "ai"
+        }
+      ]
+    },
+    {
+      "id": "forge",
+      "label": "Forge",
+      "glyph": "󰘬",
+      "hint": "Dev tools and languages",
+      "actions": [
+        {
+          "id": "forge.devtools",
+          "label": "All Dev Tools",
+          "glyph": "󰘬",
+          "hint": "Every tool in one searchable list",
+          "view": "settings-devtools"
+        },
+        {
+          "id": "forge.cpp",
+          "label": "C / C++",
+          "glyph": "󰙲",
+          "hint": "Compilers, build tools and inspection",
+          "view": "settings-devtools",
+          "filter": "cpp"
+        },
+        {
+          "id": "forge.python",
+          "label": "Python",
+          "glyph": "󰌠",
+          "hint": "Interpreter, uv, quality and notebooks",
+          "view": "settings-devtools",
+          "filter": "python"
+        },
+        {
+          "id": "forge.qt",
+          "label": "Qt",
+          "glyph": "󰫱",
+          "hint": "Qt framework, tools and Qt Creator",
+          "view": "settings-devtools",
+          "filter": "qt"
+        },
+        {
+          "id": "forge.lang",
+          "label": "Languages",
+          "glyph": "󱧼",
+          "hint": "Zig, Go, Rust, Node, Bun and Lua",
+          "view": "settings-devtools",
+          "filter": "lang"
+        },
+        {
+          "id": "forge.shells",
+          "label": "Shells",
+          "glyph": "󰆍",
+          "hint": "Bash, zsh, fish and script tooling",
+          "view": "settings-devtools",
+          "filter": "shells"
+        },
+        {
+          "id": "forge.terminal",
+          "label": "Terminal",
+          "glyph": "󰞷",
+          "hint": "Git, ripgrep, fzf, tmux and Neovim",
+          "view": "settings-devtools",
+          "filter": "terminal"
         }
       ]
     },

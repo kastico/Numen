@@ -78,6 +78,15 @@ def brightness():
     assert "available" in data and "percent" in data, "brightness contract changed"
 
 
+def dev_tools():
+    data = json.loads(run("dev-tools", "list").stdout)
+    assert isinstance(data.get("categories"), list), "categories must be a list"
+    for category in data["categories"]:
+        for tool in category["tools"]:
+            missing = {"id", "name", "kind", "installed", "available"} - set(tool)
+            assert not missing, "tool entry missing %s" % missing
+
+
 def extension_template():
     template = run("extension", "template").stdout.strip()
     assert Path(template).is_dir(), "extension template path missing"
@@ -104,6 +113,7 @@ for name, fn in [
     ("island-widgets", island_widgets),
     ("defaults", defaults),
     ("brightness", brightness),
+    ("dev-tools", dev_tools),
     ("extension template", extension_template),
 ]:
     check(name, fn)

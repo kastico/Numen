@@ -22,8 +22,37 @@ FocusScope {
   property var extensionList: []
   property var workspaceList: []
   property var clientList: []
+  property var devToolCategories: []
+  property string devToolsManager: ""
+  property alias devToolQuery: devToolSearch.text
+  readonly property string devToolsFilter: workbench ? String(workbench.devToolsFilter || "") : ""
 
   readonly property var workspaceRows: buildWorkspaceRows()
+
+  readonly property var devToolSections: {
+    var q = devToolQuery.trim().toLowerCase()
+    var wanted = devToolsFilter
+    var out = []
+    for (var i = 0; i < devToolCategories.length; i++) {
+      var cat = devToolCategories[i]
+      if (wanted !== "" && String(cat.id || "").indexOf(wanted) !== 0) continue
+      var tools = []
+      var list = cat.tools || []
+      for (var j = 0; j < list.length; j++) {
+        var tool = list[j]
+        var hay = (String(tool.name || "") + " " + String(tool.id || "") + " " + String(tool.hint || "") + " " + String(cat.label || "")).toLowerCase()
+        if (q === "" || hay.indexOf(q) >= 0) tools.push(tool)
+      }
+      if (tools.length > 0) out.push({ id: cat.id, label: cat.label, glyph: cat.glyph, tools: tools })
+    }
+    return out
+  }
+
+  readonly property int devToolCount: {
+    var n = 0
+    for (var i = 0; i < devToolCategories.length; i++) n += (devToolCategories[i].tools || []).length
+    return n
+  }
 
   width: parent ? parent.width : 0
   implicitHeight: Math.min(content.implicitHeight, 540)
@@ -34,10 +63,20 @@ FocusScope {
     scroll.contentY = 0
     if (section === "settings-extensions") refreshExtensions()
     if (section === "settings-workspaces") refreshWorkspaces()
+    if (section === "settings-devtools") {
+      refreshDevTools()
+      focusDevToolSearch()
+    } else {
+      devToolQuery = ""
+    }
   }
   Component.onCompleted: {
     refreshExtensions()
     if (section === "settings-workspaces") refreshWorkspaces()
+    if (section === "settings-devtools") {
+      refreshDevTools()
+      focusDevToolSearch()
+    }
   }
 
   Keys.onEscapePressed: function(event) {
@@ -139,6 +178,21 @@ FocusScope {
     if (!clientsProc.running) clientsProc.running = true
   }
 
+  function refreshDevTools() {
+    if (!devToolsProc.running) devToolsProc.running = true
+  }
+
+  function focusDevToolSearch() {
+    Qt.callLater(function() {
+      if (section === "settings-devtools") devToolSearch.forceActiveFocus()
+    })
+  }
+
+  function runDevTool(tool, action) {
+    if (!tool || !tool.available) return
+    Quickshell.execDetached(Config.terminal.concat([Config.platformDir + "/dev-tools", "apply", String(action), String(tool.id)]))
+  }
+
   Process {
     id: extProc
     command: [Config.platformDir + "/island-widgets", "list"]
@@ -187,6 +241,29 @@ FocusScope {
     running: root.section === "settings-workspaces"
     repeat: true
     onTriggered: root.refreshWorkspaces()
+  }
+
+  Process {
+    id: devToolsProc
+    command: [Config.platformDir + "/dev-tools", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          root.devToolCategories = Array.isArray(data.categories) ? data.categories : []
+          root.devToolsManager = String(data.manager || "")
+        } catch (e) {
+          root.devToolCategories = []
+        }
+      }
+    }
+  }
+
+  Timer {
+    interval: 4000
+    running: root.section === "settings-devtools" && root.workbench && root.workbench.visible
+    repeat: true
+    onTriggered: root.refreshDevTools()
   }
 
   Flickable {
@@ -557,6 +634,109 @@ FocusScope {
         Text {
           visible: root.workspaceRows.length === 0
           text: "No workspaces reported"
+          color: Config.color("muted", "#8b918f")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 11
+        }
+      }
+
+      // ---------------------------------------------------------- Dev Tools
+      Column {
+        visible: root.section === "settings-devtools"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "DEV TOOLS"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        Text {
+          width: parent.width
+          text: "Install or remove common development tools. Installs open in your terminal" + (root.devToolsManager !== "" ? " through " + root.devToolsManager : "") + "; the list refreshes as packages land."
+          color: Config.color("muted", "#8b918f")
+          wrapMode: Text.WordWrap
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 10
+        }
+        Rectangle {
+          width: parent.width
+          height: 34
+          radius: 2
+          color: Config.color("surface", "#171d21")
+          border.width: 1
+          border.color: devToolSearch.activeFocus ? Config.color("accent", "#f04a32") : Config.color("border", "#2a3035")
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            text: "󰍉"
+            color: Config.color("muted", "#8b918f")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: 13
+          }
+
+          TextInput {
+            id: devToolSearch
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 34
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            color: Config.color("foreground", "#e6dfd1")
+            selectionColor: Config.color("accent", "#f04a32")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: 13
+            clip: true
+            Keys.onEscapePressed: function(event) {
+              if (text !== "") text = ""
+              else if (root.workbench) root.workbench.goBack()
+              event.accepted = true
+            }
+
+            Text {
+              visible: devToolSearch.text === ""
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Search " + root.devToolCount + " tools…"
+              color: Config.color("muted", "#8b918f")
+              font: devToolSearch.font
+            }
+          }
+        }
+        Repeater {
+          model: root.devToolSections
+          Column {
+            required property var modelData
+            width: parent.width
+            spacing: 4
+
+            Text {
+              text: (modelData.glyph ? modelData.glyph + "  " : "") + String(modelData.label || "").toUpperCase()
+              color: Config.color("muted", "#8b918f")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: 9
+              font.bold: true
+              font.letterSpacing: 1
+            }
+            Repeater {
+              model: modelData.tools || []
+              SettingAction {
+                required property var modelData
+                label: modelData.name || modelData.id
+                hint: modelData.note ? (modelData.hint + " · " + modelData.note) : modelData.hint
+                value: !modelData.available ? "unavailable" : (modelData.installed ? "installed · remove" : "install")
+                onTriggered: root.runDevTool(modelData, modelData.installed ? "uninstall" : "install")
+              }
+            }
+          }
+        }
+        Text {
+          visible: root.devToolCategories.length === 0
+          text: "Loading tools..."
+          color: Config.color("muted", "#8b918f")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 11
+        }
+        Text {
+          visible: root.devToolCategories.length > 0 && root.devToolSections.length === 0
+          text: "No tools match \"" + root.devToolQuery + "\""
           color: Config.color("muted", "#8b918f")
           font.family: Config.value(Config.font, "family", "monospace")
           font.pixelSize: 11

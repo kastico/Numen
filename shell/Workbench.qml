@@ -16,6 +16,7 @@ PanelWindow {
   property real anchorX: -1
   property real anchorY: -1
   property string query: ""
+  property string devToolsFilter: ""
   property int selected: 0
   property var registry: ({ groups: [] })
   property var keybindings: []
@@ -125,6 +126,7 @@ PanelWindow {
     case "settings-menus": return { title: "Menus", hint: "Workbench and Launcher size, rows and fonts" }
     case "settings-numen": return { title: "Numen", hint: "Colors, typography, borders, padding and chamfer" }
     case "settings-workspaces": return { title: "Workspaces", hint: "Open apps in every workspace" }
+    case "settings-devtools": return { title: "Dev Tools", hint: "Install or remove development tools" }
     case "settings-files": return { title: "Config Files", hint: "Open Numen, action and Hyprland config files" }
     default: return null
     }
@@ -426,6 +428,7 @@ PanelWindow {
     workbench.group = id
     workbench.page = ""
     workbench.query = ""
+    workbench.devToolsFilter = ""
     workbench.selected = 0
     if (search.text !== "") search.text = ""
     rightFlick.contentY = 0
@@ -441,6 +444,7 @@ PanelWindow {
     if (workbench.page !== "") {
       workbench.page = ""
       workbench.query = ""
+      workbench.devToolsFilter = ""
       workbench.selected = 0
       return
     }
@@ -465,6 +469,7 @@ PanelWindow {
       var action = entry.action
       if (action.view) {
         workbench.page = action.view
+        workbench.devToolsFilter = String(action.filter || "")
         workbench.query = ""
         workbench.selected = 0
         if (search.text !== "") search.text = ""
@@ -568,10 +573,11 @@ PanelWindow {
       workbench.visible = true
     }
 
-    function openSettingsSection(section: string): void {
-      if (section !== "bar" && section !== "extensions" && section !== "menus" && section !== "numen" && section !== "workspaces" && section !== "files") return
+    function openSettingsSection(section: string, filter: string): void {
+      if (section !== "bar" && section !== "extensions" && section !== "menus" && section !== "numen" && section !== "workspaces" && section !== "devtools" && section !== "files") return
       workbench.reset()
-      workbench.group = "settings"
+      workbench.group = section === "devtools" ? "forge" : "settings"
+      workbench.devToolsFilter = filter || ""
       workbench.page = "settings-" + section
       workbench.visible = true
     }
@@ -592,6 +598,7 @@ PanelWindow {
     workbench.anchorY = -1
     workbench.page = ""
     workbench.query = ""
+    workbench.devToolsFilter = ""
     workbench.selected = 0
     if (search.text !== "") search.text = ""
     rightFlick.contentY = 0
@@ -717,7 +724,7 @@ PanelWindow {
           anchors.left: parent.left
           anchors.leftMargin: card.rowPadding
           wrapMode: Text.WordWrap
-          text: "Type to filter · Tab groups · Ctrl+1–5 jumps · Enter acts · Esc backs out."
+          text: "Type to filter · Tab groups · Ctrl+1–9 jumps · Enter acts · Esc backs out."
           color: Config.color("muted", "#8b918f")
           font.family: Config.value(Config.font, "family", "monospace")
           font.pixelSize: 9
@@ -817,7 +824,7 @@ PanelWindow {
               } else if (event.key === Qt.Key_Tab) {
                 workbench.nextGroup((event.modifiers & Qt.ShiftModifier) ? -1 : 1)
                 event.accepted = true
-              } else if ((event.modifiers & Qt.ControlModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_5) {
+              } else if ((event.modifiers & Qt.ControlModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                 var idx = event.key - Qt.Key_1
                 if (idx < workbench.groups.length) workbench.setGroup(workbench.groups[idx].id)
                 event.accepted = true
