@@ -30,13 +30,11 @@ echo "wrote $HOME/.local/bin/numen"
 echo "distro: $(sh "$repo/platform/detect")"
 
 if [ "${1:-}" = "--hypr" ]; then
-  link "$repo/hypr" "$numen/hypr"
+  link "$repo/hypr/hyprland.lua" "$config/hypr/hyprland.lua"
   cat <<EOF
 
-Add to ~/.config/hypr/hyprland.conf:
-  source = $numen/hypr/looknfeel.conf
-  source = $numen/hypr/bindings.conf
-  source = $numen/hypr/autostart.conf
+Hyprland (Lua config provider, 0.57+) now loads $config/hypr/hyprland.lua.
+The legacy .conf fragments stay in hypr/ for older Hyprland builds.
 EOF
 fi
 

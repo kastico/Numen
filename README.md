@@ -63,6 +63,13 @@ The `AiUsage` widget and popup read `platform/ai-usage`, which reads
 `percent` is optional; without a snapshot the widget stays idle in the bar
 instead of showing made-up numbers.
 
+## Hyprland setup
+
+`./install.sh --hypr` links `hypr/hyprland.lua` into
+`~/.config/hypr/hyprland.lua` (Hyprland 0.57+ Lua config provider). It starts
+Numen on login and defines the Numen launcher / island / workspace keys.
+Legacy `hypr/*.conf` fragments remain for older Hyprland builds.
+
 ## Requirements
 
 - Hyprland
