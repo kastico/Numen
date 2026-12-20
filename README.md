@@ -1,8 +1,12 @@
 # Numen
 
+<img src="logo.svg" width="72" align="right" alt="Numen sigil">
+
 A desktop shell for Hyprland, built with Quickshell.
 
 Numen takes its name from the Latin *numen*, the power that dwells in an object. It is a medium: a tool that helps you cast your spells and shape what you want to create.
+
+Its sigil is the **quintessence** from the alchemical table: an outer ring, an upward fire triangle and a point at the center (`shell/NumenMark.qml`, `logo.svg`).
 
 ![Numen](docs/screenshot.png)
 
