@@ -355,7 +355,8 @@
           "glyph": "󰌾",
           "hint": "Lock the session now",
           "exec": [
-            "hyprlock"
+            "numen",
+            "lock"
           ]
         },
         {

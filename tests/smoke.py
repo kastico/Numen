@@ -132,6 +132,15 @@ def sandbox():
         assert shown["shares"] == [], "unshare did not drop the mount"
 
 
+def sessions():
+    data = json.loads(run("sessions").stdout)
+    assert isinstance(data.get("sessions"), list), "sessions must be a list"
+    for session in data["sessions"]:
+        missing = {"id", "type", "name", "exec", "desktops"} - set(session)
+        assert not missing, "session entry missing %s" % missing
+        assert session["type"] in ("wayland", "x11"), "unexpected type %r" % session["type"]
+
+
 def extension_template():
     template = run("extension", "template").stdout.strip()
     assert Path(template).is_dir(), "extension template path missing"
@@ -161,6 +170,7 @@ for name, fn in [
     ("night-light", night_light),
     ("dev-tools", dev_tools),
     ("sandbox", sandbox),
+    ("sessions", sessions),
     ("extension template", extension_template),
 ]:
     check(name, fn)

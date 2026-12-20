@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install the Numen shell for the current user. Re-runnable.
 #   ./install.sh          ~/.local/bin/numen wrapper
-#   ./install.sh --hypr   also link hypr/ into ~/.config/numen/hypr
+#   ./install.sh --hypr    also link hypr/ into ~/.config/numen/hypr
+#   ./install.sh --greeter point greetd at the Numen greeter (needs sudo)
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -38,6 +39,13 @@ if [ "\$1" = "sandbox" ]; then
   shift
   exec "$repo/platform/sandbox" "\$@"
 fi
+if [ "\$1" = "lock" ]; then
+  shift
+  if [ "\${1:-}" = "--preview" ]; then
+    exec qs -p "$repo/shell/LockPreview.qml"
+  fi
+  exec qs -p "$repo/shell/lock.qml"
+fi
 exec qs -p "$repo/shell" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/numen"
@@ -45,14 +53,41 @@ echo "wrote $HOME/.local/bin/numen"
 
 echo "distro: $(sh "$repo/platform/detect")"
 
-if [ "${1:-}" = "--hypr" ]; then
-  link "$repo/hypr/hyprland.lua" "$config/hypr/hyprland.lua"
-  cat <<EOF
+for arg in "$@"; do
+  case "$arg" in
+  --hypr)
+    link "$repo/hypr/hyprland.lua" "$config/hypr/hyprland.lua"
+    cat <<EOF
 
 Hyprland (Lua config provider, 0.57+) now loads $config/hypr/hyprland.lua.
 The legacy .conf fragments stay in hypr/ for older Hyprland builds.
 EOF
-fi
+    ;;
+  --greeter)
+    chmod +x "$repo/platform/greeter-session"
+    greetd=/etc/greetd/config.toml
+    if [ -f "$greetd" ]; then
+      sudo cp -a "$greetd" "$greetd.bak.$(date +%s)"
+    fi
+    sudo mkdir -p /etc/greetd
+    sudo tee "$greetd" >/dev/null <<EOF
+[terminal]
+vt = 1
+
+[default_session]
+command = "$repo/platform/greeter-session"
+user = "greeter"
+EOF
+    cat <<EOF
+
+Wrote $greetd: greetd now runs the Numen greeter.
+Takes effect on the next reboot - greetd is not restarted, so this session
+stays alive. If the greeter fails, switch to a TTY (Ctrl+Alt+F3), log in and
+restore the backup: sudo cp $greetd.bak.* $greetd
+EOF
+    ;;
+  esac
+done
 
 cat <<EOF
 

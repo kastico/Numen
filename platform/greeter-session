@@ -1,0 +1,32 @@
+#!/bin/sh
+# Numen greeter session for greetd: a minimal Hyprland hosting the Numen
+# greeter. greetd runs this as the `greeter` user on the login VT; after
+# authentication the greeter asks greetd to start the user's session.
+set -eu
+
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+# greetd hands the greeter a bare environment. Give it a private runtime dir
+# like any compositor session expects (the same trick other greeters use).
+runtime=${XDG_RUNTIME_DIR:-/tmp/numen-greeter-runtime-$(id -u)}
+mkdir -p "$runtime"
+chmod 700 "$runtime"
+export XDG_RUNTIME_DIR="$runtime"
+export XDG_CACHE_HOME="$runtime/cache"
+unset WAYLAND_DISPLAY
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Hyprland
+
+config="$runtime/hyprland.lua"
+cat >"$config" <<EOF
+hl.config({
+  misc = { disable_autoreload = true, disable_hyprland_logo = true, force_default_wallpaper = 0 },
+})
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+hl.on("hyprland.start", function()
+  hl.exec_cmd("qs -p '$repo/shell/greeter.qml'")
+end)
+EOF
+
+exec dbus-run-session -- start-hyprland -- -c "$config"

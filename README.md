@@ -92,6 +92,23 @@ numen run session.lock        # lock session
 Actions can be `qs` (shell IPC), `open` (a default app slot), `exec` (a command
 array), or `view` (a Workbench page).
 
+## Lock and login
+
+Numen owns both ends of the session:
+
+- **Lock**: `numen lock` holds an ext-session-lock surface on every monitor
+  and authenticates through PAM (the `login` stack by default;
+  `NUMEN_LOCK_PAM` picks another service). It replaces hyprlock: point
+  hypridle's `lock_cmd` at `numen lock` or use **Tend → Lock Screen**.
+  `numen lock --preview` shows the same screen in a window, so you can style
+  it without locking yourself out.
+- **Login**: `./install.sh --greeter` points greetd at
+  `platform/greeter-session`, a minimal Hyprland running `shell/greeter.qml`:
+  user, password and a session picker from the installed `.desktop` sessions
+  (`platform/sessions`). It replaces the distro greeter on the next reboot and
+  keeps a backup of the previous greetd config. Run `qs -p shell/greeter.qml`
+  to preview it: outside greetd it stays in test mode and logs nothing in.
+
 ## Extensions
 
 Bar entries in `tokens.json` can be a built-in widget name, a QML file path, or

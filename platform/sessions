@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+# Installed login sessions as JSON: {"sessions": [{id, type, name, exec, desktops}]}
+# Read from the standard .desktop session directories; the greeter picks one
+# and hands its Exec line to greetd.
+
+import json
+import re
+from pathlib import Path
+
+DIRS = [("/usr/share/wayland-sessions", "wayland"), ("/usr/share/xsessions", "x11")]
+
+
+def parse(file):
+    entry = {}
+    try:
+        lines = file.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        entry.setdefault(key.strip(), value.strip())
+    if entry.get("NoDisplay") == "true" or entry.get("Hidden") == "true":
+        return None
+    exec_ = re.sub(r"\s*%[a-zA-Z]", "", entry.get("Exec", ""))
+    if not exec_:
+        return None
+    desktops = entry.get("DesktopNames", "").rstrip(";").replace(";", ":")
+    return {
+        "id": file.stem,
+        "name": entry.get("Name", file.stem),
+        "exec": exec_,
+        "desktops": desktops,
+    }
+
+
+sessions = []
+for directory, kind in DIRS:
+    for file in sorted(Path(directory).glob("*.desktop")):
+        session = parse(file)
+        if session:
+            sessions.append({"id": session["id"], "type": kind, "name": session["name"],
+                             "exec": session["exec"], "desktops": session["desktops"]})
+
+print(json.dumps({"sessions": sessions}))
