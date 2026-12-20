@@ -3,6 +3,7 @@ Ui 1.0 Ui.qml
 Notifier 1.0 Notifier.qml
 Bar 1.0 Bar.qml
 BarButton 1.0 BarButton.qml
+ChamferPanel 1.0 ChamferPanel.qml
 Launcher 1.0 Launcher.qml
 MenuPanel 1.0 MenuPanel.qml
 Meter 1.0 Meter.qml

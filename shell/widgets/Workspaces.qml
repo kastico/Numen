@@ -76,25 +76,54 @@ Row {
   Repeater {
     model: root.sorted
 
-    Rectangle {
+    Item {
       id: chip
       required property var modelData
       readonly property bool active: root.activeId === modelData.id
 
-      implicitWidth: Math.max(20, label.implicitWidth + 12)
-      implicitHeight: Math.round(Config.value(Config.bar, "height", 26) * 0.72)
-      radius: Config.value(Config.bar, "chipRadius", 3)
-      color: hover.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
+      implicitWidth: content.implicitWidth + 14
+      implicitHeight: Math.round(Config.value(Config.bar, "height", 26) * 0.82)
 
-      Text {
-        id: label
+      Rectangle {
+        anchors.fill: parent
+        radius: 2
+        color: hover.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent"
+      }
+
+      Row {
+        id: content
         anchors.centerIn: parent
-        text: chip.active ? root.modeGlyph(root.activeMode) : chip.modelData.id
-        color: Config.color("foreground", "#ffffff")
-        font.family: Config.value(Config.font, "family", "monospace")
-        font.pixelSize: chip.active
-          ? Config.value(Config.font, "size", 12) + 1
-          : Config.value(Config.font, "size", 12)
+        spacing: 4
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          text: chip.modelData.id
+          color: chip.active
+            ? Config.color("foreground", "#e6dfd1")
+            : (hover.containsMouse ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f"))
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: Config.value(Config.font, "size", 12)
+          font.bold: chip.active
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: chip.active
+          text: root.modeGlyph(root.activeMode)
+          color: Config.color("accent", "#d6a84b")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: Config.value(Config.font, "size", 12)
+        }
+      }
+
+      Rectangle {
+        visible: chip.active
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: Math.max(10, parent.width - 8)
+        height: 2
+        radius: 1
+        color: Config.color("accent", "#d6a84b")
       }
 
       MouseArea {

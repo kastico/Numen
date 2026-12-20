@@ -16,8 +16,15 @@ PanelWindow {
 
   anchors { top: true; left: true; right: true }
   implicitHeight: Config.value(Config.bar, "height", 26)
-  color: Config.color("barBackground", "#191919")
+  color: Config.color("barBackground", "#0e1114")
   exclusionMode: ExclusionMode.Auto
+
+  Rectangle {
+    anchors.bottom: parent.bottom
+    width: parent.width
+    height: 1
+    color: Config.color("barHairline", "#33d6a84b")
+  }
 
   Item {
     anchors.fill: parent

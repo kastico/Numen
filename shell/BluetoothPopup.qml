@@ -60,9 +60,9 @@ PopupCard {
 
       Text {
         text: "Bluetooth"
-        color: Config.color("foreground", "#ffffff")
-        font.family: Config.value(Config.font, "family", "monospace")
-        font.pixelSize: Config.value(Config.font, "size", 13)
+        color: Config.color("foreground", "#e6dfd1")
+        font.family: Config.value(Config.font, "display", "DejaVu Serif")
+        font.pixelSize: Config.value(Config.font, "titleSize", 16)
       }
       Item { Layout.fillWidth: true }
       Text {

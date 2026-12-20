@@ -10,7 +10,7 @@ Item {
   property string glyph: ""
   property string label: ""
   property bool active: false
-  property color textColor: Config.color("foreground", "#ffffff")
+  property color textColor: Config.color("foreground", "#e6dfd1")
   signal clicked()
   signal wheel(int delta)
 
@@ -25,10 +25,10 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    radius: Config.value(Config.bar, "chipRadius", 3)
+    radius: 2
     color: root.active
-      ? Config.color("selectedFill", "#14ffffff")
-      : (mouse.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent")
+      ? Config.color("selectedFill", "#26d6a84b")
+      : (mouse.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent")
   }
 
   Text {

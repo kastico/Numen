@@ -5,7 +5,7 @@ import "."
 Item {
   id: root
 
-  property color color: Config.color("accent", "#f04a32")
+  property color color: Config.color("accent", "#d6a84b")
   property real size: 14
 
   implicitWidth: root.size
