@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "__ID__",
+  "name": "__NAME__",
+  "version": "0.1.0",
+  "author": "",
+  "license": "MIT",
+  "description": "A Numen bar extension.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "__NAME__",
+    "category": "Custom",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -98,13 +98,42 @@ Widgets are ordinary QML components. If they declare `property var ui` or
 pin and the notification list). Extensions that declare `property QtObject bar`
 receive a lightweight host with Numen's palette and bar geometry.
 
-Omarchy Quattro bar-widget plugins can be tried when Omarchy's `qs.Commons`
-and `qs.Ui` modules are available in
-`~/.config/numen/omarchy-compat/qs/`; the launcher adds that directory to
-`QML_IMPORT_PATH`. Plugins load unsandboxed as regular QML. Plugins that need
-Omarchy shell services or installed CLI tools may display but have limited
-panel actions. Standalone Quickshell widgets work without the compatibility
-modules.
+### Create an extension
+
+Scaffold a native extension from the bundled template:
+
+```sh
+numen ext new my.widget "My Widget"          # creates and enables it on the right
+numen ext new my.widget "My Widget" --no-enable --section center
+numen ext list                                # installed extensions
+numen ext template                            # path to templates/extension
+```
+
+The scaffold writes `~/.config/numen/extensions/<id>/manifest.json`,
+`BarWidget.qml` and `README.md`. `BarWidget.qml` is plain Qt Quick — the bar
+injects `bar`, `ui` and `notifier` when declared. Edit the QML, then toggle it
+live in **Settings → Extensions**.
+
+### Omarchy plugin compatibility
+
+Numen ships its own clean-room middleman in `shell/Commons` and `shell/Ui`
+(QML module names `qs.Commons` and `qs.Ui`) so Omarchy Quattro bar-widget
+plugins can run without Omarchy's source. No environment setup is needed: the
+shell directory is already on Quickshell's import path.
+
+It implements the subset plugins commonly use: design tokens (`Style`, `Color`,
+`Util`, `I18n`, `Border`, `Translations`) and UI primitives (`BarWidget`,
+`Panel`, `KeyboardPanel`, `Button`, `PanelActionButton`, `Toggle`, `Dropdown`,
+`TextField`, `PanelSlider`, `ConfirmDialog`, etc.). `KeyboardPanel` reparents
+plugin panel content into Numen's ink card, anchors it under the bar widget and
+forwards keyboard close/tab/move/activate events.
+
+Install third-party plugin repos under `~/.config/numen/extensions/<id>/` and
+add `<id>` to `bar.left`/`right` in `tokens.json`, or enable it from Settings.
+Plugins run unsandboxed as ordinary QML. Coverage is intentionally partial:
+plugins that depend on Omarchy shell services, IPC namespaces, or external CLIs
+may render with limited actions, and a missing component is skipped with a
+warning rather than breaking the bar.
 
 ## Island
 

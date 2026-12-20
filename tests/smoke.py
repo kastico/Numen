@@ -2,8 +2,10 @@
 # Contract smoke tests for the platform adapters: each script still runs and
 # still prints the JSON shape its QML consumers read. Run: python3 tests/smoke.py
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -76,6 +78,23 @@ def brightness():
     assert "available" in data and "percent" in data, "brightness contract changed"
 
 
+def extension_template():
+    template = run("extension", "template").stdout.strip()
+    assert Path(template).is_dir(), "extension template path missing"
+    with tempfile.TemporaryDirectory() as config:
+        env = dict(os.environ, XDG_CONFIG_HOME=config)
+        result = subprocess.run(
+            [str(PLATFORM / "extension"), "new", "demo.test", "Demo Test", "--no-enable"],
+            env=env, capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode == 0, result.stderr
+        folder = Path(config) / "numen" / "extensions" / "demo.test"
+        manifest = json.loads((folder / "manifest.json").read_text())
+        assert manifest["id"] == "demo.test" and manifest["name"] == "Demo Test"
+        assert manifest["entryPoints"]["barWidget"] == "BarWidget.qml"
+        assert (folder / "BarWidget.qml").is_file(), "extension widget missing"
+
+
 for name, fn in [
     ("agents", agents),
     ("system-stats", system_stats),
@@ -85,6 +104,7 @@ for name, fn in [
     ("island-widgets", island_widgets),
     ("defaults", defaults),
     ("brightness", brightness),
+    ("extension template", extension_template),
 ]:
     check(name, fn)
 
