@@ -470,13 +470,13 @@ FocusScope {
         SettingChoice {
           label: "Body typeface"; hint: "Everything that is not a title"
           value: Config.value(root.fontTokens, "family", "monospace")
-          options: root.familyOptions(["monospace", "Hasklug Nerd Font Mono", "DejaVu Sans Mono", "DejaVu Sans", "DejaVu Serif"])
+          options: root.familyOptions(["Hasklug Nerd Font Mono", "DejaVu Sans Mono", "Noto Sans Mono", "Adwaita Mono", "monospace"])
           onChanged: function(next) { root.setToken("font.family", next) }
         }
         SettingChoice {
           label: "Display typeface"; hint: "Headings, titles and group names"
           value: Config.value(root.fontTokens, "display", "DejaVu Serif")
-          options: root.familyOptions(["DejaVu Serif", "DejaVu Sans", "monospace", "Hasklug Nerd Font"])
+          options: root.familyOptions(["P052", "C059", "URW Bookman", "DejaVu Serif", "monospace"])
           onChanged: function(next) { root.setToken("font.display", next) }
         }
         SettingStep {
