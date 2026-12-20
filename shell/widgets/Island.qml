@@ -36,6 +36,10 @@ Item {
   property bool searchOpen: false
   property string searchText: ""
   property bool moreOpen: false
+  property bool caffeine: false
+  property int brightness: 0
+  property bool brightnessAvailable: true
+  property string captureAction: ""
 
   readonly property bool home: root.page === "home" && root.extension === ""
 
@@ -77,24 +81,25 @@ Item {
       { id: "tools", title: "Tools", glyph: "▦", page: "tools" },
       { id: "settings", title: "Island settings", glyph: "⚙", page: "settings" }
     ]
-    var widgets = []
+    var utilities = [
+      { id: "capture", title: "Screenshot", glyph: "󰹑", page: "capture" },
+      { id: "caffeine", title: "Caffeine", glyph: "☕", page: "caffeine" },
+      { id: "brightness", title: "Light", glyph: "☀", page: "brightness" }
+    ]
     var extensions = []
     var seen = ({})
     for (var i = 0; i < root.islandWidgets.length; i++) {
       var id = String(root.islandWidgets[i])
-      if (seen[id]) continue
+      if (seen[id] || Meta.isKnown(id)) continue
       seen[id] = true
       var title = Meta.titleFor(id)
-      var tile = { id: id, title: title, glyph: Meta.isKnown(id) ? Meta.glyphFor(id) : String(title).charAt(0).toUpperCase(), ext: id }
-      if (Meta.isKnown(id)) widgets.push(tile)
-      else extensions.push(tile)
+      extensions.push({ id: id, title: title, glyph: String(title).charAt(0).toUpperCase(), ext: id })
     }
     function byTitle(a, b) { return String(a.title).localeCompare(String(b.title)) }
-    widgets.sort(byTitle)
     extensions.sort(byTitle)
     return [
       { label: "Shell", tiles: shell },
-      { label: "Widgets", tiles: widgets },
+      { label: "Utilities", tiles: utilities },
       { label: "Extensions", tiles: extensions }
     ]
   }
@@ -109,6 +114,9 @@ Item {
     case "agents": return "AI agents"
     case "music": return "Now playing"
     case "tools": return "Tools"
+    case "capture": return "Screenshot"
+    case "caffeine": return "Caffeine"
+    case "brightness": return "Light"
     case "settings": return "Island settings"
     }
     return "Island"
@@ -141,13 +149,20 @@ Item {
   readonly property int musicHeight: root.activePlayer ? 128 : 96
   readonly property int pageTarget: root.extension !== ""
     ? extensionPage.contentHeight
-    : (root.page === "home"
-      ? gallery.contentHeight
-      : (root.page === "music"
-        ? root.musicHeight
-        : (root.page === "settings"
-          ? settingsPage.contentHeight
-          : (root.page === "tools" ? toolsPage.contentHeight : root.agentsHeight))))
+    : root.contentHeightFor(root.page)
+
+  function contentHeightFor(id) {
+    switch (id) {
+    case "home": return gallery.contentHeight
+    case "music": return root.musicHeight
+    case "settings": return settingsPage.contentHeight
+    case "tools": return toolsPage.contentHeight
+    case "capture": return capturePage.contentHeight
+    case "caffeine": return caffeinePage.contentHeight
+    case "brightness": return brightnessPage.contentHeight
+    }
+    return root.agentsHeight
+  }
   readonly property int pageHeight: Math.min(root.pageTarget, Math.max(48, root.maxPanelHeight - root.chromeHeight))
 
   // Smooth height for page switches and when sessions appear/disappear. The
@@ -346,6 +361,18 @@ Item {
     else if (root.page !== "home") root.page = "home"
   }
 
+  function runCapture(id) {
+    root.captureAction = id
+    root.close()
+    root.page = "home"
+    captureTimer.restart()
+  }
+
+  function setBrightness(value) {
+    root.brightness = Math.max(0, Math.min(100, value))
+    brightnessDebounce.restart()
+  }
+
   function togglePin() {
     root.dismissed = false
     if (root.ui) root.ui.toggleIsland()
@@ -403,7 +430,14 @@ Item {
       root.moreOpen = false
       root.searchOpen = false
       root.searchText = ""
-    } else Services.refreshAgents()
+    } else {
+      Services.refreshAgents()
+      if (root.page === "brightness" && !brightnessRead.running) brightnessRead.running = true
+    }
+  }
+
+  onPageChanged: if (root.open && root.page === "brightness" && !brightnessRead.running) {
+    brightnessRead.running = true
   }
 
   // If a popup opens while the Island is expanded (for example from a bar
@@ -428,6 +462,49 @@ Item {
     id: closeTimer
     interval: Config.value(root.cfg, "closeDelay", 180)
     onTriggered: if (!root.pinned && !root.hovered && root.extension === "") root.open = false
+  }
+
+  // Caffeine: inhibit idle on the always-alive Island surface, so it keeps
+  // working after the Island collapses.
+  IdleInhibitor {
+    enabled: root.caffeine
+    window: overlay
+  }
+
+  Process {
+    id: brightnessRead
+    command: [Config.platformDir + "/brightness"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          root.brightnessAvailable = !!data.available
+          root.brightness = Number(data.percent) || 0
+        } catch (e) {}
+      }
+    }
+  }
+
+  Process {
+    id: brightnessWrite
+    command: []
+  }
+
+  Timer {
+    id: brightnessDebounce
+    interval: 120
+    onTriggered: {
+      brightnessWrite.command = [Config.platformDir + "/brightness", "set", String(root.brightness)]
+      if (!brightnessWrite.running) brightnessWrite.running = true
+    }
+  }
+
+  Timer {
+    id: captureTimer
+    interval: 300
+    onTriggered: if (root.captureAction !== "") {
+      Quickshell.execDetached([Config.platformDir + "/action", "run", root.captureAction])
+    }
   }
 
   Timer {
@@ -1105,6 +1182,33 @@ Item {
             anchors.fill: parent
             visible: root.extension === "" && root.page === "music"
             player: root.activePlayer
+          }
+
+          // ----- Screenshot -----
+          CapturePage {
+            id: capturePage
+            anchors.fill: parent
+            visible: root.extension === "" && root.page === "capture"
+            onRun: function(id) { root.runCapture(id) }
+          }
+
+          // ----- Caffeine -----
+          CaffeinePage {
+            id: caffeinePage
+            anchors.fill: parent
+            visible: root.extension === "" && root.page === "caffeine"
+            active: root.caffeine
+            onToggled: root.caffeine = !root.caffeine
+          }
+
+          // ----- Light -----
+          BrightnessPage {
+            id: brightnessPage
+            anchors.fill: parent
+            visible: root.extension === "" && root.page === "brightness"
+            percent: root.brightness
+            available: root.brightnessAvailable
+            onMoved: function(value) { root.setBrightness(value) }
           }
 
           // ----- Tools: live widgets hosted by the Island -----
