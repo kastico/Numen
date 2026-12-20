@@ -17,7 +17,9 @@ Item {
   property var ui
   property var notifier
   property Item panel: null
+  property bool releasing: false
   property int availableHeight: 340
+  signal panelClosed()
 
   readonly property string popupFile: page.popupFor(page.widgetId)
   readonly property bool nativePopup: page.popupFile !== ""
@@ -63,13 +65,24 @@ Item {
 
   function releaseEmbed() {
     if (!page.panel) return
+    page.releasing = true
     if (typeof page.panel.dismiss === "function") page.panel.dismiss()
     page.panel.embeddedHost = null
     page.panel = null
+    page.releasing = false
   }
 
   onWidgetIdChanged: page.releaseEmbed()
   onVisibleChanged: if (!page.visible) page.releaseEmbed()
+
+  // The embedded panel closed itself (outside click, its own close button):
+  // leave the extension page instead of staying on an empty one.
+  Connections {
+    target: page.panel
+    function onOpenChanged() {
+      if (!page.releasing && page.panel && !page.panel.open) page.panelClosed()
+    }
+  }
 
   // Native Numen popup content, card chrome removed.
   Flickable {

@@ -33,7 +33,10 @@ ShellRoot {
 
     function toggle(): void { shell.ui.toggleIsland() }
     function open(): void { shell.ui.islandPinned = true }
-    function close(): void { shell.ui.islandPinned = false }
+    function close(): void {
+      shell.ui.islandPinned = false
+      if (shell.ui.island) shell.ui.island.close()
+    }
     function extension(id: string): void {
       if (!shell.ui.island) return
       shell.ui.island.page = "tools"

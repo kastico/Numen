@@ -379,7 +379,7 @@ Item {
     } else {
       openTimer.stop()
       root.dismissed = false
-      if (root.open && !root.pinned) closeTimer.restart()
+      if (root.open && !root.pinned && root.extension === "") closeTimer.restart()
     }
   }
 
@@ -390,7 +390,7 @@ Item {
       closeTimer.stop()
       root.open = true
       root.nowMs = Date.now()
-    } else if (!root.hovered) {
+    } else if (!root.hovered && root.extension === "") {
       root.open = false
     }
   }
@@ -427,7 +427,7 @@ Item {
   Timer {
     id: closeTimer
     interval: Config.value(root.cfg, "closeDelay", 180)
-    onTriggered: if (!root.pinned && !root.hovered) root.open = false
+    onTriggered: if (!root.pinned && !root.hovered && root.extension === "") root.open = false
   }
 
   Timer {
@@ -1138,6 +1138,10 @@ Item {
             availableHeight: Math.max(140, root.maxPanelHeight - root.chromeHeight)
             ui: root.ui
             notifier: root.notifier
+            onPanelClosed: {
+              root.goBack()
+              if (!root.pinned && !root.hovered) root.close()
+            }
           }
         }
       }
