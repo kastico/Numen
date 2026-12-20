@@ -37,8 +37,9 @@ Item {
   property string searchText: ""
   property bool moreOpen: false
   property bool caffeine: false
-  property int brightness: 0
-  property bool brightnessAvailable: true
+  property bool nightLight: false
+  property int nightLightTemperature: 4000
+  property bool nightLightAvailable: true
   property string captureAction: ""
 
   readonly property bool home: root.page === "home" && root.extension === ""
@@ -84,7 +85,8 @@ Item {
     var utilities = [
       { id: "capture", title: "Screenshot", glyph: "󰹑", page: "capture" },
       { id: "caffeine", title: "Caffeine", glyph: "☕", page: "caffeine" },
-      { id: "brightness", title: "Light", glyph: "☀", page: "brightness" }
+      { id: "nightlight", title: "Night light", glyph: "☾", page: "nightlight" },
+      { id: "monitors", title: "Monitors", glyph: "󰍹", ext: "Display" }
     ]
     var extensions = []
     var seen = ({})
@@ -116,7 +118,7 @@ Item {
     case "tools": return "Tools"
     case "capture": return "Screenshot"
     case "caffeine": return "Caffeine"
-    case "brightness": return "Light"
+    case "nightlight": return "Night light"
     case "settings": return "Island settings"
     }
     return "Island"
@@ -159,7 +161,7 @@ Item {
     case "tools": return toolsPage.contentHeight
     case "capture": return capturePage.contentHeight
     case "caffeine": return caffeinePage.contentHeight
-    case "brightness": return brightnessPage.contentHeight
+    case "nightlight": return nightLightPage.contentHeight
     }
     return root.agentsHeight
   }
@@ -368,9 +370,16 @@ Item {
     captureTimer.restart()
   }
 
-  function setBrightness(value) {
-    root.brightness = Math.max(0, Math.min(100, value))
-    brightnessDebounce.restart()
+  function setNightLight(value) {
+    root.nightLightTemperature = Math.max(2000, Math.min(6500, value))
+    if (root.nightLight) nightLightDebounce.restart()
+  }
+
+  function applyNightLight() {
+    nightLightWrite.command = root.nightLight
+      ? [Config.platformDir + "/night-light", "set", String(root.nightLightTemperature)]
+      : [Config.platformDir + "/night-light", "off"]
+    if (!nightLightWrite.running) nightLightWrite.running = true
   }
 
   function togglePin() {
@@ -432,12 +441,12 @@ Item {
       root.searchText = ""
     } else {
       Services.refreshAgents()
-      if (root.page === "brightness" && !brightnessRead.running) brightnessRead.running = true
+      if (root.page === "nightlight" && !nightLightRead.running) nightLightRead.running = true
     }
   }
 
-  onPageChanged: if (root.open && root.page === "brightness" && !brightnessRead.running) {
-    brightnessRead.running = true
+  onPageChanged: if (root.open && root.page === "nightlight" && !nightLightRead.running) {
+    nightLightRead.running = true
   }
 
   // If a popup opens while the Island is expanded (for example from a bar
@@ -472,31 +481,29 @@ Item {
   }
 
   Process {
-    id: brightnessRead
-    command: [Config.platformDir + "/brightness"]
+    id: nightLightRead
+    command: [Config.platformDir + "/night-light"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {
           var data = JSON.parse(text)
-          root.brightnessAvailable = !!data.available
-          root.brightness = Number(data.percent) || 0
+          root.nightLightAvailable = !!data.available
+          root.nightLight = !!data.enabled
+          root.nightLightTemperature = Number(data.temperature) || 4000
         } catch (e) {}
       }
     }
   }
 
   Process {
-    id: brightnessWrite
+    id: nightLightWrite
     command: []
   }
 
   Timer {
-    id: brightnessDebounce
+    id: nightLightDebounce
     interval: 120
-    onTriggered: {
-      brightnessWrite.command = [Config.platformDir + "/brightness", "set", String(root.brightness)]
-      if (!brightnessWrite.running) brightnessWrite.running = true
-    }
+    onTriggered: root.applyNightLight()
   }
 
   Timer {
@@ -1201,14 +1208,19 @@ Item {
             onToggled: root.caffeine = !root.caffeine
           }
 
-          // ----- Light -----
-          BrightnessPage {
-            id: brightnessPage
+          // ----- Night light -----
+          NightLightPage {
+            id: nightLightPage
             anchors.fill: parent
-            visible: root.extension === "" && root.page === "brightness"
-            percent: root.brightness
-            available: root.brightnessAvailable
-            onMoved: function(value) { root.setBrightness(value) }
+            visible: root.extension === "" && root.page === "nightlight"
+            active: root.nightLight
+            temperature: root.nightLightTemperature
+            available: root.nightLightAvailable
+            onToggled: {
+              root.nightLight = !root.nightLight
+              root.applyNightLight()
+            }
+            onMoved: function(value) { root.setNightLight(value) }
           }
 
           // ----- Tools: live widgets hosted by the Island -----

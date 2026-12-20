@@ -78,6 +78,13 @@ def brightness():
     assert "available" in data and "percent" in data, "brightness contract changed"
 
 
+def night_light():
+    data = json.loads(run("night-light").stdout)
+    assert isinstance(data.get("available"), bool), "available must be a bool"
+    assert isinstance(data.get("enabled"), bool), "enabled must be a bool"
+    assert 1000 <= data.get("temperature", 0) <= 20000, "temperature out of range"
+
+
 def dev_tools():
     data = json.loads(run("dev-tools", "list").stdout)
     assert isinstance(data.get("categories"), list), "categories must be a list"
@@ -113,6 +120,7 @@ for name, fn in [
     ("island-widgets", island_widgets),
     ("defaults", defaults),
     ("brightness", brightness),
+    ("night-light", night_light),
     ("dev-tools", dev_tools),
     ("extension template", extension_template),
 ]:
