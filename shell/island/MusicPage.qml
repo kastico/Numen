@@ -283,7 +283,8 @@ Item {
             width: 28
             height: 28
             radius: 8
-            color: prevMouse.containsMouse ? Config.color("islandSurfaceHover", "#1affffff") : "transparent"
+            visible: prevMouse.containsMouse
+            color: Config.color("islandSurfaceHover", "#1affffff")
             opacity: page.player && page.player.canGoPrevious ? 1 : 0.3
             Behavior on color { ColorAnimation { duration: 100 } }
 
@@ -344,7 +345,8 @@ Item {
             width: 28
             height: 28
             radius: 8
-            color: nextMouse.containsMouse ? Config.color("islandSurfaceHover", "#1affffff") : "transparent"
+            visible: nextMouse.containsMouse
+            color: Config.color("islandSurfaceHover", "#1affffff")
             opacity: page.player && page.player.canGoNext ? 1 : 0.3
             Behavior on color { ColorAnimation { duration: 100 } }
 

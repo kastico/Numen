@@ -12,8 +12,9 @@ Item {
 
   Rectangle {
     anchors.fill: parent
+    visible: mouse.containsMouse || (root.ui && root.ui.workbench && root.ui.workbench.visible)
     radius: Config.value(Config.bar, "chipRadius", 3)
-    color: mouse.containsMouse || (root.ui && root.ui.workbench && root.ui.workbench.visible) ? Config.color("selectedFill", "#26f04a32") : "transparent"
+    color: Config.color("selectedFill", "#26f04a32")
   }
 
   NumenMark {

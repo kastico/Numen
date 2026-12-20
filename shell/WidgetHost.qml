@@ -114,6 +114,7 @@ Item {
   Loader {
     id: loader
     anchors.fill: parent
+    onStatusChanged: if (loader.status === Loader.Error) Qt.callLater(host.next)
     onLoaded: {
       if (!item) return
       if ("ui" in item) item.ui = host.ui

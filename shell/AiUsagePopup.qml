@@ -1,33 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Io
 import "."
 
 PopupCard {
   id: root
 
-  property var providers: []
+  readonly property var providers: Services.aiProviders
 
   width: 320
   height: layout.implicitHeight + root.contentPadding * 2
-
-  Component.onCompleted: if (!poll.running) poll.running = true
-
-  Process {
-    id: poll
-    command: [Config.platformDir + "/ai-usage"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          var data = JSON.parse(text)
-          root.providers = data && data.providers ? data.providers : []
-        } catch (e) {
-          root.providers = []
-        }
-      }
-    }
-  }
 
   ColumnLayout {
     id: layout

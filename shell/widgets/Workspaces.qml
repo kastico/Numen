@@ -8,7 +8,7 @@ Row {
   id: root
   spacing: Config.value(Config.bar, "workspaceSpacing", 2)
 
-  property string activeMode: "dwindle"
+  readonly property string activeMode: Services.workspaceMode
   readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
 
   readonly property var sorted: {
@@ -23,16 +23,9 @@ Row {
     return "󱓻"
   }
 
-  function refreshMode() {
-    if (root.activeId < 0 || modeProc.running) return
-    modeProc.command = [Config.platformDir + "/workspace-mode", "current", String(root.activeId)]
-    modeProc.running = true
-  }
-
-  function cycleMode() {
-    if (root.activeId < 0 || cycleProc.running) return
-    cycleProc.command = [Config.platformDir + "/workspace-mode", "cycle", String(root.activeId)]
-    cycleProc.running = true
+  function syncWorkspace() {
+    Services.workspaceId = root.activeId
+    Services.refreshWorkspaceMode()
   }
 
   function focusWorkspace(id) {
@@ -43,35 +36,8 @@ Row {
       Hyprland.dispatch("workspace " + ws)
   }
 
-  Component.onCompleted: root.refreshMode()
-  onActiveIdChanged: root.refreshMode()
-
-  Timer {
-    interval: 4000
-    running: true
-    repeat: true
-    onTriggered: root.refreshMode()
-  }
-
-  Process {
-    id: modeProc
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var mode = text.trim()
-        if (mode) root.activeMode = mode
-      }
-    }
-  }
-
-  Process {
-    id: cycleProc
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var mode = text.trim()
-        if (mode) root.activeMode = mode
-      }
-    }
-  }
+  Component.onCompleted: root.syncWorkspace()
+  onActiveIdChanged: root.syncWorkspace()
 
   Repeater {
     model: root.sorted
@@ -86,8 +52,9 @@ Row {
 
       Rectangle {
         anchors.fill: parent
+        visible: hover.containsMouse
         radius: Config.value(Config.bar, "chipRadius", 2)
-        color: hover.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent"
+        color: Config.color("hoverFill", "#14e6dfd1")
       }
 
       Row {
@@ -132,7 +99,7 @@ Row {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-          if (chip.active) root.cycleMode()
+          if (chip.active) Services.cycleWorkspaceMode()
           else root.focusWorkspace(chip.modelData.id)
         }
       }

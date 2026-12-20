@@ -18,7 +18,7 @@ Item {
 
   property var ui
   property var notifier
-  property var agents: []
+  readonly property var agents: Services.agents
   property var lastAgents: null
   property bool open: false
   property bool hovered: false
@@ -317,6 +317,7 @@ Item {
     root.nowMs = Date.now()
     root.popupAtOpen = root.ui ? root.ui.popup : ""
     if (!root.open) root.extension = ""
+    else Services.refreshAgents()
   }
 
   // If a popup opens while the Island is expanded (for example from a bar
@@ -366,35 +367,13 @@ Item {
     precision: SystemClock.Minutes
   }
 
-  Process {
-    id: agentsProc
-    command: [Config.platformDir + "/agents"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          var data = JSON.parse(text)
-          if (data && Array.isArray(data.agents)) {
-            root.detectEvents(root.lastAgents, data.agents)
-            root.lastAgents = data.agents
-            root.agents = data.agents
-            root.nowMs = Date.now()
-          }
-        } catch (e) {
-          console.warn("Numen: invalid agents JSON: " + e)
-        }
-      }
+  Connections {
+    target: Services
+    function onAgentsChanged() {
+      root.detectEvents(root.lastAgents, Services.agents)
+      root.lastAgents = Services.agents
+      root.nowMs = Date.now()
     }
-  }
-
-  Timer {
-    id: pollTimer
-    interval: (root.open || root.hasLive)
-      ? Config.value(root.cfg, "pollActive", 2000)
-      : Config.value(root.cfg, "pollIdle", 5000)
-    running: true
-    repeat: true
-    triggeredOnStart: true
-    onTriggered: if (!agentsProc.running) agentsProc.running = true
   }
 
   Timer {

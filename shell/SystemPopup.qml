@@ -1,13 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Io
 import "."
 
 PopupCard {
   id: root
 
-  property var stats: ({ cpu: 0, ram: { percent: 0, usedMb: 0, totalMb: 0 }, gpu: { percent: null, usedMb: null, totalMb: null } })
+  readonly property var stats: Services.stats
 
   function fmtMb(mb) {
     if (mb === null || mb === undefined) return "—"
@@ -17,24 +15,6 @@ PopupCard {
 
   width: 300
   height: layout.implicitHeight + root.contentPadding * 2
-
-  Process {
-    id: poll
-    command: [Config.platformDir + "/system-stats"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { root.stats = JSON.parse(text) } catch (e) {}
-      }
-    }
-  }
-
-  Timer {
-    interval: 1500
-    running: true
-    repeat: true
-    triggeredOnStart: true
-    onTriggered: if (!poll.running) poll.running = true
-  }
 
   ColumnLayout {
     id: layout
