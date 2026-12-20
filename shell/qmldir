@@ -20,3 +20,5 @@ PopupHost 1.0 PopupHost.qml
 ExtensionHostBar 1.0 ExtensionHostBar.qml
 WidgetHost 1.0 WidgetHost.qml
 WidgetRow 1.0 WidgetRow.qml
+QueryLine 1.0 QueryLine.qml
+AppTile 1.0 AppTile.qml
