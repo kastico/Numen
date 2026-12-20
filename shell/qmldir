@@ -5,7 +5,7 @@ Bar 1.0 Bar.qml
 BarButton 1.0 BarButton.qml
 ChamferPanel 1.0 ChamferPanel.qml
 Launcher 1.0 Launcher.qml
-MenuPanel 1.0 MenuPanel.qml
+Workbench 1.0 Workbench.qml
 Meter 1.0 Meter.qml
 MiniSlider 1.0 MiniSlider.qml
 NumenMark 1.0 NumenMark.qml

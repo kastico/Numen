@@ -88,10 +88,10 @@ def run_action(action):
         return 0
     view = action.get("view")
     if view == "defaults":
-        qs_call(["menu", "openDefaults"])
+        qs_call(["workbench", "openDefaults"])
         return 0
     if view == "keybindings":
-        qs_call(["menu", "openKeybindings"])
+        qs_call(["workbench", "openKeybindings"])
         return 0
     print("action: %s has no runnable handler" % action.get("id", "?"), file=sys.stderr)
     return 2

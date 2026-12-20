@@ -18,7 +18,7 @@ ShellRoot {
   }
 
   Launcher {}
-  MenuPanel {
+  Workbench {
     ui: shell.ui
   }
   PopupHost {

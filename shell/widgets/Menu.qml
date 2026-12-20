@@ -11,13 +11,13 @@ Item {
   Rectangle {
     anchors.fill: parent
     radius: Config.value(Config.bar, "chipRadius", 3)
-    color: mouse.containsMouse ? Config.color("hoverFill", "#14ffffff") : "transparent"
+    color: mouse.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent"
   }
 
   NumenMark {
     anchors.centerIn: parent
     size: 13
-    color: Config.color("accent", "#f04a32")
+    color: Config.color("accent", "#d6a84b")
   }
 
   MouseArea {
@@ -25,6 +25,6 @@ Item {
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    onClicked: Config.ipc("menu", "toggle")
+    onClicked: Config.ipc("workbench", "toggle")
   }
 }

@@ -10,13 +10,54 @@ Numen takes its name from the Latin *numen*, the power that dwells in an object.
 
 Numen is in early development. Features, structure and configuration may change between releases.
 
+## Identity
+
+Numen is an instrument for craft, not a Windows-style toolbar. Its defaults
+are ink and brass: obsidian `#0e1114`, parchment `#e6dfd1`, brass `#d6a84b`,
+verdigris `#56b7a5`, with ember reserved for urgency. Cards and menus are
+chamfered surfaces, the center is the Island (Presence), and the menu is the
+**Workbench** — a centered, keyboard-first command surface organized by intent:
+
+- **Cast** — launch and open (Applications, Browser, Terminal, Files, Editor)
+- **Shape** — defaults and keybindings
+- **Attune** — live lenses (Display, Sound, Network, Bluetooth, Notifications,
+  System monitor, AI usage)
+- **Tend** — session actions (Lock, Log Out, Reboot, Shut Down)
+
+Type to filter, Up/Down to move, Enter to act, Tab/Shift+Tab to move groups,
+Esc to go back or close.
+
 ## Customization
 
 Numen is designed to be easy to edit and easy to make your own.
 
 - `shell/tokens.json`: default colors, sizes, fonts and bar layout
 - `~/.config/numen/tokens.json`: user overrides, merged over the defaults
-- `shell/widgets/`: custom QML widgets, referenced by name in the bar layout
+- `shell/widgets/`: custom QML widgets (instruments), referenced by name in the bar layout
+- `shell/actions.json`: Workbench actions, grouped by intent; user overrides in
+  `~/.config/numen/actions.json` replace a group or append a new one
+- `~/.config/numen/apps.json`: default applications chosen in Shape → Defaults
+
+Themes are token-driven: colors, `font.display`, `window.chamfer`, `motion`,
+`workbench`, `island`, and the ink/brass palette all live in `shell/tokens.json`
+and deep-merge with `~/.config/numen/tokens.json`.
+
+## Actions
+
+Every Workbench row and Hyprland shortcut runs through one registry
+(`platform/action`):
+
+```sh
+numen run ui.workbench        # open/toggle Workbench
+numen run ui.defaults         # Shape → Defaults
+numen run ui.keybindings      # Shape → Keybindings
+numen run app.browser         # default browser
+numen run lens.display        # Display lens
+numen run session.lock        # lock session
+```
+
+Actions can be `qs` (shell IPC), `open` (a default app slot), `exec` (a command
+array), or `view` (a Workbench page).
 
 ## Extensions
 
