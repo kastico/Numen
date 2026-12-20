@@ -17,6 +17,17 @@ FocusScope {
   readonly property var workbenchTokens: Config.tokens.workbench || ({})
   readonly property var windowTokens: Config.tokens.window || ({})
   readonly property var fontTokens: Config.tokens.font || ({})
+  readonly property var installedFamilies: Qt.fontFamilies()
+
+  // A short, usable picker: only families that are actually installed.
+  function familyOptions(preferred) {
+    var out = []
+    for (var i = 0; i < preferred.length; i++) {
+      if (preferred[i] === "monospace" || root.installedFamilies.indexOf(preferred[i]) >= 0)
+        out.push({ value: preferred[i], label: preferred[i] === "monospace" ? "Mono (default)" : preferred[i] })
+    }
+    return out.length > 0 ? out : [{ value: "monospace", label: "Mono" }]
+  }
   readonly property var motionTokens: Config.tokens.motion || ({})
 
   property var extensionList: []
@@ -457,13 +468,15 @@ FocusScope {
 
         Text { text: "TYPOGRAPHY"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
         SettingChoice {
+          label: "Body typeface"; hint: "Everything that is not a title"
+          value: Config.value(root.fontTokens, "family", "monospace")
+          options: root.familyOptions(["monospace", "Hasklug Nerd Font Mono", "DejaVu Sans Mono", "DejaVu Sans", "DejaVu Serif"])
+          onChanged: function(next) { root.setToken("font.family", next) }
+        }
+        SettingChoice {
           label: "Display typeface"; hint: "Headings, titles and group names"
           value: Config.value(root.fontTokens, "display", "DejaVu Serif")
-          options: [
-            { value: "DejaVu Serif", label: "Serif" },
-            { value: "DejaVu Sans", label: "Sans" },
-            { value: "monospace", label: "Mono" }
-          ]
+          options: root.familyOptions(["DejaVu Serif", "DejaVu Sans", "monospace", "Hasklug Nerd Font"])
           onChanged: function(next) { root.setToken("font.display", next) }
         }
         SettingStep {
@@ -475,6 +488,40 @@ FocusScope {
           label: "Title size"; hint: "Lens and page titles"
           value: Config.value(root.fontTokens, "titleSize", 16); min: 13; max: 26; suffix: "px"
           onChanged: function(next) { root.setToken("font.titleSize", next) }
+        }
+        Rectangle {
+          width: parent.width
+          height: 66
+          radius: 2
+          color: Config.color("islandSurface", "#12e6dfd1")
+          border.width: 1
+          border.color: Config.color("border", "#2a3035")
+
+          Column {
+            anchors.centerIn: parent
+            spacing: 2
+
+            Text {
+              anchors.horizontalCenter: parent.horizontalCenter
+              text: "Numen ✦ Workbench"
+              color: Config.color("foreground", "#e6dfd1")
+              font.family: Config.value(root.fontTokens, "display", "DejaVu Serif")
+              font.pixelSize: Config.value(root.fontTokens, "titleSize", 16)
+            }
+
+            Text {
+              anchors.horizontalCenter: parent.horizontalCenter
+              text: "abcdefghij · 0123456789"
+              color: Config.color("muted", "#8b918f")
+              font.family: Config.value(root.fontTokens, "family", "monospace")
+              font.pixelSize: Config.value(root.fontTokens, "size", 12)
+            }
+          }
+        }
+        SettingAction {
+          label: "All font tokens"; hint: "Family, sizes and anything else"
+          value: "Edit tokens"
+          onTriggered: root.editFile(Config.userDir + "/tokens.json")
         }
 
         Text { text: "SURFACES"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
