@@ -19,8 +19,11 @@ Item {
     : (modelData && (modelData.source || modelData.id) ? String(modelData.source || modelData.id) : "")
   readonly property var contentItem: loader.item
 
-  implicitWidth: loader.item ? loader.item.implicitWidth : 0
-  implicitHeight: loader.item ? loader.item.implicitHeight : 0
+  // A widget that hides itself (no Bluetooth adapter, no battery) still owns
+  // the loader item, so collapse its slot instead of leaving an empty gap.
+  readonly property bool collapsed: loader.item ? !loader.item.visible : false
+  implicitWidth: collapsed ? 0 : (loader.item ? loader.item.implicitWidth : 0)
+  implicitHeight: collapsed ? 0 : (loader.item ? loader.item.implicitHeight : 0)
 
   property var queue: []
 

@@ -19,6 +19,8 @@ RowLayout {
 
     WidgetHost {
       Layout.alignment: Qt.AlignVCenter
+      // Collapsed widgets keep their RowLayout spacing; cancel it.
+      Layout.rightMargin: collapsed ? -row.gap : 0
       ui: row.ui
       notifier: row.notifier
     }
