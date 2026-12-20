@@ -65,6 +65,25 @@ FocusScope {
     return n
   }
 
+  property string fontTarget: "body"
+  property string fontQuery: ""
+  readonly property string bodyFamily: String(Config.value(root.fontTokens, "family", "monospace"))
+  readonly property string displayFamily: String(Config.value(root.fontTokens, "display", "DejaVu Serif"))
+  readonly property var fontFamilies: {
+    var list = Qt.fontFamilies()
+    list.sort()
+    return list
+  }
+  readonly property var fontMatches: {
+    var q = root.fontQuery.trim().toLowerCase()
+    var out = []
+    for (var i = 0; i < root.fontFamilies.length && out.length < 60; i++) {
+      var family = String(root.fontFamilies[i])
+      if (q === "" || family.toLowerCase().indexOf(q) >= 0) out.push(family)
+    }
+    return out
+  }
+
   width: parent ? parent.width : 0
   implicitHeight: Math.min(content.implicitHeight, 540)
   height: implicitHeight
@@ -80,6 +99,7 @@ FocusScope {
     } else {
       devToolQuery = ""
     }
+    if (section === "settings-fonts") focusFontSearch()
   }
   Component.onCompleted: {
     refreshExtensions()
@@ -197,6 +217,16 @@ FocusScope {
     Qt.callLater(function() {
       if (section === "settings-devtools") devToolSearch.forceActiveFocus()
     })
+  }
+
+  function focusFontSearch() {
+    Qt.callLater(function() {
+      if (section === "settings-fonts") fontSearch.forceActiveFocus()
+    })
+  }
+
+  function applyFont(family) {
+    root.setToken(root.fontTarget === "display" ? "font.display" : "font.family", family)
   }
 
   function runDevTool(tool, action) {
@@ -431,6 +461,135 @@ FocusScope {
         }
       }
 
+      // ----------------------------------------------------------- Typefaces
+      Column {
+        visible: root.section === "settings-fonts"
+        width: parent.width
+        spacing: 4
+
+        Text { text: "TYPEFACES"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+        Text {
+          width: parent.width
+          text: "Every family installed on this desktop, drawn in itself. Pick the slot, then the font."
+          color: Config.color("muted", "#8b918f")
+          wrapMode: Text.WordWrap
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 10
+        }
+        SettingChoice {
+          label: "Apply to"; hint: "Body text or display headings"
+          value: root.fontTarget
+          options: [
+            { value: "body", label: "Body" },
+            { value: "display", label: "Display" }
+          ]
+          onChanged: function(next) { root.fontTarget = next }
+        }
+        Rectangle {
+          width: parent.width
+          height: 34
+          radius: 2
+          color: Config.color("surface", "#171d21")
+          border.width: 1
+          border.color: fontSearch.activeFocus ? Config.color("accent", "#f04a32") : Config.color("border", "#2a3035")
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            text: "󰍉"
+            color: Config.color("muted", "#8b918f")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: 13
+          }
+
+          TextInput {
+            id: fontSearch
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 34
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            color: Config.color("foreground", "#e6dfd1")
+            selectionColor: Config.color("accent", "#f04a32")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: 13
+            clip: true
+            onTextChanged: root.fontQuery = text
+            Keys.onEscapePressed: function(event) {
+              if (text !== "") text = ""
+              else if (root.workbench) root.workbench.goBack()
+              event.accepted = true
+            }
+
+            Text {
+              visible: fontSearch.text === ""
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Search " + root.fontFamilies.length + " typefaces…"
+              color: Config.color("muted", "#8b918f")
+              font: fontSearch.font
+            }
+          }
+        }
+        Repeater {
+          model: root.fontMatches
+
+          Item {
+            id: fontRow
+            required property string modelData
+            readonly property bool isBody: fontRow.modelData === root.bodyFamily
+            readonly property bool isDisplay: fontRow.modelData === root.displayFamily
+
+            width: parent.width
+            height: 28
+
+            Rectangle {
+              anchors.fill: parent
+              color: fontHover.containsMouse ? Config.color("hoverFill", "#14e6dfd1") : "transparent"
+            }
+
+            Text {
+              anchors.left: parent.left
+              anchors.leftMargin: 8
+              anchors.right: parent.right
+              anchors.rightMargin: 70
+              anchors.verticalCenter: parent.verticalCenter
+              text: fontRow.modelData
+              color: fontRow.isBody || fontRow.isDisplay
+                ? Config.color("accent", "#f04a32")
+                : Config.color("foreground", "#e6dfd1")
+              elide: Text.ElideRight
+              font.family: fontRow.modelData
+              font.pixelSize: 13
+            }
+
+            Text {
+              anchors.right: parent.right
+              anchors.rightMargin: 8
+              anchors.verticalCenter: parent.verticalCenter
+              text: fontRow.isBody ? "body" : (fontRow.isDisplay ? "display" : "")
+              color: Config.color("accent", "#f04a32")
+              font.family: Config.value(Config.font, "family", "monospace")
+              font.pixelSize: 9
+            }
+
+            MouseArea {
+              id: fontHover
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.applyFont(fontRow.modelData)
+            }
+          }
+        }
+        Text {
+          text: "Showing " + root.fontMatches.length + " of " + root.fontFamilies.length + " · type to narrow"
+          color: Config.color("muted", "#8b918f")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: 9
+        }
+      }
+
       // ------------------------------------------------------------- Numen
       Column {
         visible: root.section === "settings-numen"
@@ -517,6 +676,11 @@ FocusScope {
               font.pixelSize: Config.value(root.fontTokens, "size", 12)
             }
           }
+        }
+        SettingAction {
+          label: "Installed typefaces"; hint: "Every font on this desktop, previewed"
+          value: "Browse"
+          onTriggered: if (root.workbench) root.workbench.page = "settings-fonts"
         }
         SettingAction {
           label: "All font tokens"; hint: "Family, sizes and anything else"

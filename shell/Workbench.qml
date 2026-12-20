@@ -132,6 +132,7 @@ PanelWindow {
     case "settings-menus": return { title: "Menus", hint: "Workbench and Launcher size, rows and fonts" }
     case "settings-numen": return { title: "Numen", hint: "Colors, typography, borders, padding and chamfer" }
     case "settings-workspaces": return { title: "Workspaces", hint: "Open apps in every workspace" }
+    case "settings-fonts": return { title: "Typefaces", hint: "Every font installed on this desktop" }
     case "settings-devtools": return { title: "Dev Tools", hint: "Install or remove development tools" }
     case "settings-files": return { title: "Config Files", hint: "Open Numen, action and Hyprland config files" }
     default: return null
@@ -593,7 +594,7 @@ PanelWindow {
     }
 
     function openSettingsSection(section: string, filter: string): void {
-      if (section !== "bar" && section !== "extensions" && section !== "menus" && section !== "numen" && section !== "workspaces" && section !== "devtools" && section !== "files") return
+      if (section !== "bar" && section !== "extensions" && section !== "menus" && section !== "numen" && section !== "workspaces" && section !== "devtools" && section !== "files" && section !== "fonts") return
       workbench.reset()
       workbench.group = section === "devtools" ? "forge" : "settings"
       workbench.devToolsFilter = filter || ""
