@@ -6,13 +6,15 @@ import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import ".."
 import "../island"
+import "../island/widgetMeta.js" as Meta
 
 // The center Island: a compact pill around the clock (music artwork and
 // equalizer while playing) that morphs into a panel which visually grows out
 // of the bar itself — same bar color, square top join, red accent border.
 // Drawn in its own top-layer surface so the morph never resizes the Wayland
-// window. Expanded pages: live agents, now-playing music, hosted widgets
-// (opening their popup content inline as pages) and Island settings.
+// window. The expanded panel opens on a Vorssaint-style gallery of module
+// tiles; each tile opens a page (agents, now-playing music, hosted widget
+// popups, extensions or Island settings).
 Item {
   id: root
 
@@ -25,11 +27,17 @@ Item {
   property bool dismissed: false
   property string popupAtOpen: ""
   property double nowMs: Date.now()
-  property string page: Config.value(Config.tokens.island || ({}), "page", "agents") === "bar"
-    ? "settings"
-    : Config.value(Config.tokens.island || ({}), "page", "agents")
+  property string page: {
+    var stored = Config.value(Config.tokens.island || ({}), "page", "home")
+    return stored === "bar" ? "settings" : stored
+  }
   property var finishedBadges: []
   property string extension: ""
+  property bool searchOpen: false
+  property string searchText: ""
+  property bool moreOpen: false
+
+  readonly property bool home: root.page === "home" && root.extension === ""
 
   readonly property var cfg: Config.tokens.island || ({})
   readonly property int barHeight: Config.value(Config.bar, "height", 31)
@@ -62,6 +70,29 @@ Item {
   readonly property int maxPanelHeight: Math.max(160, Math.min(Config.value(root.cfg, "maxHeight", 420), root.screenHeight - 48))
   readonly property bool pinned: root.ui ? root.ui.islandPinned : false
   readonly property var islandWidgets: Array.isArray(root.cfg.widgets) ? root.cfg.widgets : []
+  readonly property var galleryTiles: {
+    var out = [
+      { id: "agents", title: "AI agents", glyph: "✦", page: "agents" },
+      { id: "music", title: "Now playing", glyph: "♪", page: "music" },
+      { id: "tools", title: "Extensions", glyph: "▦", page: "tools" },
+      { id: "settings", title: "Island settings", glyph: "⚙", page: "settings" }
+    ]
+    for (var i = 0; i < root.islandWidgets.length; i++) {
+      var id = String(root.islandWidgets[i])
+      out.push({ id: id, title: Meta.titleFor(id), glyph: Meta.glyphFor(id), ext: id })
+    }
+    return out
+  }
+  readonly property string sectionTitle: {
+    if (root.extension !== "") return Meta.titleFor(root.extension)
+    switch (root.page) {
+    case "agents": return "AI agents"
+    case "music": return "Now playing"
+    case "tools": return "Extensions"
+    case "settings": return "Island settings"
+    }
+    return "Island"
+  }
 
   // ----- Agents ---------------------------------------------------------------
   readonly property var liveAgents: root.agents.filter(function(a) {
@@ -90,15 +121,18 @@ Item {
   readonly property int musicHeight: root.activePlayer ? 128 : 96
   readonly property int pageTarget: root.extension !== ""
     ? extensionPage.contentHeight
-    : (root.page === "music"
-      ? root.musicHeight
-      : (root.page === "settings"
-        ? settingsPage.contentHeight
-        : (root.page === "tools" ? toolsPage.contentHeight : root.agentsHeight)))
+    : (root.page === "home"
+      ? gallery.contentHeight
+      : (root.page === "music"
+        ? root.musicHeight
+        : (root.page === "settings"
+          ? settingsPage.contentHeight
+          : (root.page === "tools" ? toolsPage.contentHeight : root.agentsHeight))))
   readonly property int pageHeight: Math.min(root.pageTarget, Math.max(48, root.maxPanelHeight - root.chromeHeight))
 
-  // Smooth height for page switches and when sessions appear/disappear.
-  property real panelTarget: root.chromeHeight + root.pageHeight
+  // Smooth height for page switches and when sessions appear/disappear. The
+  // extra room keeps the header menu from being clipped on short pages.
+  property real panelTarget: root.chromeHeight + Math.max(root.pageHeight, root.moreOpen ? 104 : 0)
   property real panelHeight: root.panelTarget
   Behavior on panelHeight {
     NumberAnimation { duration: root.pageAnimDuration; easing.type: Easing.OutCubic }
@@ -184,6 +218,9 @@ Item {
   implicitHeight: 0
 
   Component.onCompleted: if (root.ui) root.ui.island = root
+  // WidgetHost assigns `ui` after the item is created, so Component.onCompleted
+  // may run before it exists: keep the IPC handler's island pointer in sync.
+  onUiChanged: if (root.ui) root.ui.island = root
 
   function collectBadges() {
     var out = []
@@ -269,6 +306,26 @@ Item {
     }
   }
 
+  function openTile(id) {
+    root.moreOpen = false
+    root.searchOpen = false
+    root.searchText = ""
+    islandRoot.forceActiveFocus()
+    for (var i = 0; i < root.galleryTiles.length; i++) {
+      var tile = root.galleryTiles[i]
+      if (tile.id !== id) continue
+      if (tile.ext) root.extension = tile.ext
+      else root.page = tile.page
+      return
+    }
+  }
+
+  function goBack() {
+    root.moreOpen = false
+    if (root.extension !== "") root.extension = ""
+    else if (root.page !== "home") root.page = "home"
+  }
+
   function togglePin() {
     root.dismissed = false
     if (root.ui) root.ui.toggleIsland()
@@ -280,6 +337,9 @@ Item {
     closeTimer.stop()
     root.open = false
     root.extension = ""
+    root.moreOpen = false
+    root.searchOpen = false
+    root.searchText = ""
     root.dismissed = true
     if (root.ui) root.ui.islandPinned = false
   }
@@ -318,8 +378,12 @@ Item {
   onOpenChanged: {
     root.nowMs = Date.now()
     root.popupAtOpen = root.ui ? root.ui.popup : ""
-    if (!root.open) root.extension = ""
-    else Services.refreshAgents()
+    if (!root.open) {
+      root.extension = ""
+      root.moreOpen = false
+      root.searchOpen = false
+      root.searchText = ""
+    } else Services.refreshAgents()
   }
 
   // If a popup opens while the Island is expanded (for example from a bar
@@ -418,10 +482,23 @@ Item {
       onWidthChanged: maskArea.changed()
       onHeightChanged: maskArea.changed()
 
-      Keys.onEscapePressed: function(event) {
-        if (root.extension !== "") root.extension = ""
-        else root.close()
-        event.accepted = true
+      Keys.onPressed: function(event) {
+        if (event.key === Qt.Key_Escape) {
+          if (root.moreOpen) root.moreOpen = false
+          else if (root.extension !== "" || root.page !== "home") root.goBack()
+          else root.close()
+          event.accepted = true
+          return
+        }
+        if (!root.home) return
+        switch (event.key) {
+        case Qt.Key_Left: gallery.move(-1, 0); event.accepted = true; break
+        case Qt.Key_Right: gallery.move(1, 0); event.accepted = true; break
+        case Qt.Key_Up: gallery.move(0, -1); event.accepted = true; break
+        case Qt.Key_Down: gallery.move(0, 1); event.accepted = true; break
+        case Qt.Key_Return:
+        case Qt.Key_Enter: gallery.openSelected(); event.accepted = true; break
+        }
       }
 
       HoverHandler {
@@ -443,7 +520,10 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
         cursorShape: root.open ? Qt.ArrowCursor : Qt.PointingHandCursor
-        onClicked: if (!root.open) root.togglePin()
+        onClicked: {
+          if (root.moreOpen) root.moreOpen = false
+          else if (!root.open) root.togglePin()
+        }
       }
 
       // ----- Compact pill: clock in the middle, music or badges in the wings -----
@@ -717,71 +797,24 @@ Item {
           width: root.panelWidth - root.pagePad * 2
           height: root.headerHeight
 
-          Row {
-            visible: root.extension === ""
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
+          RowLayout {
+            anchors.fill: parent
             spacing: 4
 
-            Repeater {
-              model: [
-                { id: "agents", label: "Agents" },
-                { id: "music", label: "Music" },
-                { id: "tools", label: "Tools" },
-                { id: "settings", label: "Settings" }
-              ]
-
-              Rectangle {
-                id: tab
-                required property var modelData
-                readonly property bool selected: root.page === tab.modelData.id
-                width: tabLabel.implicitWidth + 20
-                height: 26
-                radius: 8
-                color: tab.selected
-                  ? Config.color("islandSurfaceHover", "#1affffff")
-                  : (tabMouse.containsMouse ? Config.color("islandSurface", "#12ffffff") : "transparent")
-                Behavior on color { ColorAnimation { duration: 140 } }
-
-                Text {
-                  id: tabLabel
-                  anchors.centerIn: parent
-                  text: tab.modelData.label
-                  color: tab.selected ? Config.color("foreground", "#ffffff") : Config.color("muted", "#9a9a9a")
-                  font.family: Config.value(Config.font, "family", "monospace")
-                  font.pixelSize: 10
-                  font.bold: tab.selected
-                }
-
-                MouseArea {
-                  id: tabMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.page = tab.modelData.id
-                }
-              }
-            }
-          }
-
-          Row {
-            visible: root.extension !== ""
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
-
             Rectangle {
-              width: 24
-              height: 24
+              id: backButton
+              Layout.preferredWidth: 24
+              Layout.preferredHeight: 24
+              visible: !root.home
               radius: 8
               color: backMouse.containsMouse
                 ? Config.color("islandSurfaceHover", "#1affffff")
-                : Config.color("islandSurface", "#12ffffff")
+                : "transparent"
               Behavior on color { ColorAnimation { duration: 120 } }
 
               Text {
                 anchors.centerIn: parent
-                text: "‹"
+                text: "\u2039"
                 color: Config.color("foreground", "#ffffff")
                 font.family: Config.value(Config.font, "family", "monospace")
                 font.pixelSize: 16
@@ -792,30 +825,89 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.extension = ""
+                onClicked: root.goBack()
               }
             }
 
+            // Search: an icon that grows into a field on the gallery.
+            Rectangle {
+              id: searchBox
+              visible: root.home
+              Layout.preferredWidth: root.searchOpen ? 170 : 24
+              Layout.preferredHeight: 24
+              radius: 8
+              color: root.searchOpen
+                ? Config.color("islandSurface", "#12ffffff")
+                : (searchMouse.containsMouse ? Config.color("islandSurfaceHover", "#1affffff") : "transparent")
+              border.width: root.searchOpen ? 1 : 0
+              border.color: Config.color("islandHairline", "#1fffffff")
+              Behavior on color { ColorAnimation { duration: 140 } }
+
+              Text {
+                visible: !root.searchOpen
+                anchors.centerIn: parent
+                text: "󰍉"
+                color: searchMouse.containsMouse
+                  ? Config.color("foreground", "#ffffff")
+                  : Config.color("muted", "#9a9a9a")
+                font.family: Config.value(Config.font, "family", "monospace")
+                font.pixelSize: 14
+              }
+
+              TextInput {
+                id: searchField
+                visible: root.searchOpen
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                verticalAlignment: TextInput.AlignVCenter
+                color: Config.color("foreground", "#ffffff")
+                selectionColor: Config.color("accent", "#f04a32")
+                font.family: Config.value(Config.font, "family", "monospace")
+                font.pixelSize: 10
+                clip: true
+                onTextChanged: root.searchText = text
+                Keys.onReturnPressed: gallery.openSelected()
+                Keys.onEscapePressed: {
+                  root.searchOpen = false
+                  root.searchText = ""
+                  root.forceActiveFocus()
+                }
+              }
+
+              MouseArea {
+                id: searchMouse
+                anchors.fill: parent
+                enabled: !root.searchOpen
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  root.searchOpen = true
+                  searchField.forceActiveFocus()
+                }
+              }
+            }
+
+            // Page title once a tile is open.
             Text {
-              anchors.verticalCenter: parent.verticalCenter
-              text: "Tools"
-              color: Config.color("muted", "#9a9a9a")
+              Layout.fillWidth: true
+              Layout.minimumWidth: 0
+              visible: !root.home
+              text: root.sectionTitle
+              elide: Text.ElideRight
+              color: Config.color("foreground", "#ffffff")
               font.family: Config.value(Config.font, "family", "monospace")
               font.pixelSize: 11
               font.bold: true
             }
-          }
 
-          Row {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
+            Item { Layout.fillWidth: true; visible: root.home }
 
             Rectangle {
               id: pinButton
               readonly property color pinAccentColor: Config.color("accent", "#f04a32")
-              width: pinLabel.implicitWidth + 16
-              height: 24
+              Layout.preferredWidth: pinLabel.implicitWidth + 16
+              Layout.preferredHeight: 24
               radius: 8
               color: root.pinned
                 ? Qt.rgba(pinAccentColor.r, pinAccentColor.g, pinAccentColor.b, 0.18)
@@ -844,27 +936,31 @@ Item {
             }
 
             Rectangle {
-              id: closeButton
-              width: 24
-              height: 24
+              id: moreButton
+              Layout.preferredWidth: 24
+              Layout.preferredHeight: 24
               radius: 8
-              color: closeMouse.containsMouse ? Config.color("islandSurface", "#12ffffff") : "transparent"
+              color: root.moreOpen || moreMouse.containsMouse
+                ? Config.color("islandSurfaceHover", "#1affffff")
+                : "transparent"
               Behavior on color { ColorAnimation { duration: 140 } }
 
               Text {
                 anchors.centerIn: parent
-                text: "×"
-                color: closeMouse.containsMouse ? Config.color("foreground", "#ffffff") : Config.color("muted", "#9a9a9a")
+                text: "\u22ef"
+                color: root.moreOpen || moreMouse.containsMouse
+                  ? Config.color("foreground", "#ffffff")
+                  : Config.color("muted", "#9a9a9a")
                 font.family: Config.value(Config.font, "family", "monospace")
                 font.pixelSize: 15
               }
 
               MouseArea {
-                id: closeMouse
+                id: moreMouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.close()
+                onClicked: root.moreOpen = !root.moreOpen
               }
             }
           }
@@ -876,6 +972,16 @@ Item {
           y: root.pageTop
           width: root.panelWidth - root.pagePad * 2
           height: root.pageHeight
+
+          // ----- Gallery: module tiles, the expanded Island's home -----
+          Gallery {
+            id: gallery
+            anchors.fill: parent
+            visible: root.home
+            tiles: root.galleryTiles
+            query: root.searchText
+            onOpen: function(id) { root.openTile(id) }
+          }
 
           // ----- Agents -----
           Item {
@@ -1011,6 +1117,73 @@ Item {
             widgetId: root.extension
             ui: root.ui
             notifier: root.notifier
+          }
+        }
+      }
+
+      // Header menu: pin, settings and close without crowding the header.
+      Rectangle {
+        id: moreMenu
+        visible: root.moreOpen
+        z: 20
+        x: islandRoot.width - root.pagePad - width
+        y: root.headerTop + root.headerHeight + 6
+        width: 150
+        height: moreColumn.implicitHeight + 10
+        radius: 12
+        color: Config.color("islandBackground", "#101010")
+        border.width: 1
+        border.color: Config.color("islandHairlineStrong", "#40ffffff")
+
+        Column {
+          id: moreColumn
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: 5
+          spacing: 1
+
+          Repeater {
+            model: [
+              { label: root.pinned ? "unpin island" : "pin island", action: "pin" },
+              { label: "island settings", action: "settings" },
+              { label: "close island", action: "close" }
+            ]
+
+            Rectangle {
+              required property var modelData
+              width: moreColumn.width
+              height: 26
+              radius: 7
+              color: rowMouse.containsMouse
+                ? Config.color("islandSurfaceHover", "#1affffff")
+                : "transparent"
+              Behavior on color { ColorAnimation { duration: 120 } }
+
+              Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: parent.modelData.label
+                color: Config.color("foreground", "#ffffff")
+                font.family: Config.value(Config.font, "family", "monospace")
+                font.pixelSize: 10
+              }
+
+              MouseArea {
+                id: rowMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  var action = rowMouse.parent.modelData.action
+                  root.moreOpen = false
+                  if (action === "pin") root.togglePin()
+                  else if (action === "settings") root.page = "settings"
+                  else root.close()
+                }
+              }
+            }
           }
         }
       }
