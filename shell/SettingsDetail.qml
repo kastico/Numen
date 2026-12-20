@@ -212,7 +212,7 @@ FocusScope {
         Text { text: "LAYOUT"; color: Config.color("accent", "#f04a32"); font.family: Config.value(Config.font, "family", "monospace"); font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
         SettingStep {
           label: "Bar height"; hint: "Outer height of the bar strip"
-          value: Config.value(root.barTokens, "height", 26); min: 22; max: 44; suffix: "px"
+          value: Config.value(root.barTokens, "height", 31); min: 22; max: 44; suffix: "px"
           onChanged: function(next) { root.setToken("bar.height", next) }
         }
         SettingStep {

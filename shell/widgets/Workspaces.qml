@@ -82,7 +82,7 @@ Row {
       readonly property bool active: root.activeId === modelData.id
 
       implicitWidth: content.implicitWidth + 14
-      implicitHeight: Math.round(Config.value(Config.bar, "height", 26) * 0.82)
+      implicitHeight: Math.round(Config.value(Config.bar, "height", 31) * 0.82)
 
       Rectangle {
         anchors.fill: parent

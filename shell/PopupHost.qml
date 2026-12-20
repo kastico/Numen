@@ -12,7 +12,7 @@ PanelWindow {
   property var notifier
 
   readonly property int fallbackMargin: Config.value(Config.bar, "padding", 8)
-  readonly property int barHeight: Config.value(Config.bar, "height", 26)
+  readonly property int barHeight: Config.value(Config.bar, "height", 31)
 
   visible: host.ui !== undefined && host.ui.popup !== ""
   color: "transparent"

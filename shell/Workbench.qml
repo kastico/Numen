@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import "."
 
 // Numen Workbench: the centered command surface. It is organized by intent
-// (Cast / Shape / Attune / Tend) instead of a flat list, driven by the action
+// (Cast / Shape / Scry / Tend) instead of a flat list, driven by the action
 // registry, and keyboard-first (type to filter, arrows, Enter, Esc, Tab).
 PanelWindow {
   id: workbench

@@ -16,5 +16,6 @@ MiniSlider 1.0 MiniSlider.qml
 NumenMark 1.0 NumenMark.qml
 PopupCard 1.0 PopupCard.qml
 PopupHost 1.0 PopupHost.qml
+ExtensionHostBar 1.0 ExtensionHostBar.qml
 WidgetHost 1.0 WidgetHost.qml
 WidgetRow 1.0 WidgetRow.qml

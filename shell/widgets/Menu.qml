@@ -8,7 +8,7 @@ Item {
   property var ui
 
   implicitWidth: 22
-  implicitHeight: Math.round(Config.value(Config.bar, "height", 26) * 0.78)
+  implicitHeight: Math.round(Config.value(Config.bar, "height", 31) * 0.78)
 
   Rectangle {
     anchors.fill: parent

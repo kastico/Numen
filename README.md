@@ -21,7 +21,7 @@ keyboard-first command surface organized by intent:
 
 - **Cast** — launch and open (Applications, Browser, Terminal, Files, Editor)
 - **Shape** — defaults and keybindings
-- **Attune** — live lenses (Display, Sound, Network, Bluetooth, Notifications,
+- **Scry** — live lenses (Display, Sound, Network, Bluetooth, Notifications,
   System monitor, AI usage)
 - **Settings** — Bar, Extensions, Menus, Numen (colors, typography, surfaces,
   motion), Workspaces and Config Files
@@ -95,8 +95,16 @@ an extension id.
 
 Widgets are ordinary QML components. If they declare `property var ui` or
 `property var notifier`, the bar injects shared shell state (popup state/island
-pin and the notification list). Extensions that need Omarchy's `qs.*` host API
-are not loadable unchanged; standalone Quickshell widgets work.
+pin and the notification list). Extensions that declare `property QtObject bar`
+receive a lightweight host with Numen's palette and bar geometry.
+
+Omarchy Quattro bar-widget plugins can be tried when Omarchy's `qs.Commons`
+and `qs.Ui` modules are available in
+`~/.config/numen/omarchy-compat/qs/`; the launcher adds that directory to
+`QML_IMPORT_PATH`. Plugins load unsandboxed as regular QML. Plugins that need
+Omarchy shell services or installed CLI tools may display but have limited
+panel actions. Standalone Quickshell widgets work without the compatibility
+modules.
 
 ## Island
 

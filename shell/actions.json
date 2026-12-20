@@ -49,7 +49,7 @@
     {
       "id": "shape",
       "label": "Shape",
-      "glyph": "󰒓",
+      "glyph": "󰘮",
       "hint": "Defaults and shortcuts",
       "actions": [
         {
@@ -69,10 +69,10 @@
       ]
     },
     {
-      "id": "attune",
-      "label": "Attune",
-      "glyph": "󰒲",
-      "hint": "Live lenses for the session",
+      "id": "scry",
+      "label": "Scry",
+      "glyph": "󰈈",
+      "hint": "Live system and session lenses",
       "actions": [
         {
           "id": "lens.display",

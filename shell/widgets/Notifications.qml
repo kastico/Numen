@@ -9,7 +9,7 @@ Item {
   readonly property int count: root.notifier ? root.notifier.count : 0
 
   implicitWidth: 22
-  implicitHeight: Math.round(Config.value(Config.bar, "height", 26) * 0.78)
+  implicitHeight: Math.round(Config.value(Config.bar, "height", 31) * 0.78)
 
   function togglePopup() {
     if (!root.ui) return

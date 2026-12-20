@@ -30,6 +30,9 @@ if [ "\$1" = "open" ]; then
   shift
   exec "$repo/platform/defaults" open "\$@"
 fi
+if [ -d "$config/numen/omarchy-compat/qs" ]; then
+  export QML_IMPORT_PATH="\${QML_IMPORT_PATH:+\$QML_IMPORT_PATH:}$config/numen/omarchy-compat"
+fi
 exec qs -p "$repo/shell" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/numen"

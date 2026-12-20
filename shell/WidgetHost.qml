@@ -109,6 +109,8 @@ Item {
     onLoadFailed: Qt.callLater(host.next)
   }
 
+  ExtensionHostBar { id: hostBar; ui: host.ui }
+
   Loader {
     id: loader
     anchors.fill: parent
@@ -116,6 +118,7 @@ Item {
       if (!item) return
       if ("ui" in item) item.ui = host.ui
       if ("notifier" in item) item.notifier = host.notifier
+      if ("bar" in item && !item.bar) item.bar = hostBar
     }
   }
 }

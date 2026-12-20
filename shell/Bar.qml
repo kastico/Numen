@@ -15,7 +15,7 @@ PanelWindow {
   readonly property int padding: Config.value(Config.bar, "padding", 8)
 
   anchors { top: true; left: true; right: true }
-  implicitHeight: Config.value(Config.bar, "height", 26)
+  implicitHeight: Config.value(Config.bar, "height", 31)
   color: Config.color("barBackground", "#0e1114")
   exclusionMode: ExclusionMode.Auto
 

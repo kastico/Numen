@@ -32,7 +32,7 @@ Item {
   property string extension: ""
 
   readonly property var cfg: Config.tokens.island || ({})
-  readonly property int barHeight: Config.value(Config.bar, "height", 26)
+  readonly property int barHeight: Config.value(Config.bar, "height", 31)
   readonly property int pillHeight: Math.max(18, root.barHeight - 4)
   readonly property int pillTop: Math.round((root.barHeight - root.pillHeight) / 2)
   readonly property int pillRadius: Math.round(root.pillHeight / 2)
