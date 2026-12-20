@@ -1,0 +1,121 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "."
+
+// Resolves a token widget entry to a QML source.
+//   "Clock"              built-in shell/widgets/Clock.qml
+//   "Name"               ~/.config/numen/widgets/Name.qml, then extension Name
+//   "/path/Foo.qml"      explicit QML file
+//   "ext:my-extension"   ~/.config/numen/extensions/my-extension/ (manifest or BarWidget.qml)
+Item {
+  id: host
+
+  required property var modelData
+  property var ui
+  property var notifier
+  readonly property string spec: typeof modelData === "string"
+    ? modelData
+    : (modelData && (modelData.source || modelData.id) ? String(modelData.source || modelData.id) : "")
+
+  implicitWidth: loader.item ? loader.item.implicitWidth : 0
+  implicitHeight: loader.item ? loader.item.implicitHeight : 0
+
+  property var queue: []
+
+  function fileUrl(path) {
+    if (path.indexOf("file:") === 0) return path
+    if (path.charAt(0) === "/") return "file://" + path
+    return path
+  }
+
+  function addQml(path) {
+    if (path) host.queue.push({ path: path, manifest: false })
+  }
+
+  function addExtension(dir) {
+    host.queue.push({ path: dir + "/manifest.json", manifest: true, dir: dir })
+    host.queue.push({ path: dir + "/BarWidget.qml", manifest: false, dir: dir })
+  }
+
+  function buildQueue() {
+    host.queue = []
+    var spec = host.spec
+    if (!spec) return
+
+    var configDir = Config.userDir
+    var home = Quickshell.env("HOME") || ""
+
+    if (spec.indexOf("ext:") === 0) {
+      host.addExtension(configDir + "/extensions/" + spec.slice(4))
+    } else if (spec.indexOf("file://") === 0) {
+      host.addQml(spec.slice(7))
+    } else if (spec.charAt(0) === "/") {
+      host.addQml(spec)
+    } else if (spec.indexOf("~/") === 0) {
+      host.addQml(home + spec.slice(1))
+    } else if (spec.indexOf("/") >= 0 || spec.slice(-4) === ".qml") {
+      host.addQml(Quickshell.shellPath(spec))
+      host.addQml(configDir + "/" + spec)
+      host.addQml(configDir + "/widgets/" + spec)
+    } else {
+      host.addQml(Quickshell.shellPath("widgets/" + spec + ".qml"))
+      host.addQml(configDir + "/widgets/" + spec + ".qml")
+      host.addExtension(configDir + "/extensions/" + spec)
+    }
+
+    host.next()
+  }
+
+  function next() {
+    if (!host.queue.length) {
+      console.warn("Numen: widget not found: " + host.spec)
+      return
+    }
+    var item = host.queue.shift()
+    probe.manifestMode = item.manifest === true
+    probe.extDir = item.dir || ""
+    Qt.callLater(function() {
+      probe.path = item.path
+      probe.reload()
+    })
+  }
+
+  function loadManifest(text, dir) {
+    try {
+      var manifest = JSON.parse(text)
+      var entry = manifest.entryPoints && manifest.entryPoints.barWidget
+        ? manifest.entryPoints.barWidget
+        : (manifest.barWidget && manifest.barWidget.entry ? manifest.barWidget.entry : "BarWidget.qml")
+      loader.source = host.fileUrl(dir + "/" + entry)
+    } catch (e) {
+      console.warn("Numen: invalid extension manifest in " + dir)
+      host.next()
+    }
+  }
+
+  Component.onCompleted: host.buildQueue()
+
+  FileView {
+    id: probe
+    property bool manifestMode: false
+    property string extDir: ""
+    blockLoading: true
+    printErrors: false
+    onLoaded: {
+      if (probe.manifestMode) host.loadManifest(text(), probe.extDir)
+      else loader.source = host.fileUrl(probe.path)
+    }
+    onLoadFailed: Qt.callLater(host.next)
+  }
+
+  Loader {
+    id: loader
+    anchors.fill: parent
+    onLoaded: {
+      if (!item) return
+      if ("ui" in item) item.ui = host.ui
+      if ("notifier" in item) item.notifier = host.notifier
+    }
+  }
+}

@@ -1,0 +1,107 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import "."
+
+PopupCard {
+  id: root
+
+  property var providers: []
+
+  width: 320
+  height: layout.implicitHeight + 28
+
+  Component.onCompleted: if (!poll.running) poll.running = true
+
+  Process {
+    id: poll
+    command: [Config.platformDir + "/ai-usage"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          root.providers = data && data.providers ? data.providers : []
+        } catch (e) {
+          root.providers = []
+        }
+      }
+    }
+  }
+
+  ColumnLayout {
+    id: layout
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.topMargin: 14
+    anchors.leftMargin: 14
+    anchors.rightMargin: 14
+    spacing: 10
+
+    Text {
+      text: "AI usage"
+      color: Config.color("foreground", "#ffffff")
+      font.family: Config.value(Config.font, "family", "monospace")
+      font.pixelSize: Config.value(Config.font, "size", 13)
+    }
+
+    Text {
+      visible: root.providers.length === 0
+      Layout.fillWidth: true
+      wrapMode: Text.WordWrap
+      text: "No usage source configured.\nWrite providers to ~/.local/state/numen/ai-usage.json"
+      color: Config.color("muted", "#9a9a9a")
+      font.family: Config.value(Config.font, "family", "monospace")
+      font.pixelSize: Config.value(Config.font, "size", 11)
+    }
+
+    Repeater {
+      model: root.providers
+
+      ColumnLayout {
+        id: providerRow
+        required property var modelData
+        readonly property bool hasPercent: providerRow.modelData && providerRow.modelData.percent !== null && providerRow.modelData.percent !== undefined
+
+        Layout.fillWidth: true
+        spacing: 4
+
+        RowLayout {
+          Layout.fillWidth: true
+          Text {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: providerRow.modelData ? (providerRow.modelData.name || "Provider") : ""
+            color: Config.color("foreground", "#ffffff")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: Config.value(Config.font, "size", 12)
+          }
+          Text {
+            visible: providerRow.hasPercent
+            text: providerRow.hasPercent ? Math.round(providerRow.modelData.percent) + "%" : ""
+            color: Config.color("accent", "#f04a32")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: Config.value(Config.font, "size", 12)
+          }
+        }
+
+        Meter {
+          Layout.fillWidth: true
+          visible: providerRow.hasPercent
+          value: providerRow.hasPercent ? providerRow.modelData.percent / 100 : 0
+        }
+
+        Text {
+          Layout.fillWidth: true
+          visible: text !== ""
+          elide: Text.ElideRight
+          text: providerRow.modelData && providerRow.modelData.detail ? String(providerRow.modelData.detail) : ""
+          color: Config.color("muted", "#9a9a9a")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: Config.value(Config.font, "size", 10)
+        }
+      }
+    }
+  }
+}

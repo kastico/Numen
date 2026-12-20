@@ -1,15 +1,30 @@
 import QtQuick
+import Quickshell
 import Quickshell.Networking
 import ".."
 
-Text {
+BarButton {
   id: root
 
-  readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
+  readonly property var devices: Networking.devices && Networking.devices.values ? Networking.devices.values : []
+  readonly property bool wired: root.devices.some(function(d) { return d && d.type === DeviceType.Wired && d.connected })
+  readonly property var wifiDevice: {
+    var list = root.devices
+    for (var i = 0; i < list.length; i++)
+      if (list[i] && list[i].type === DeviceType.Wifi) return list[i]
+    return null
+  }
+  readonly property bool wifiConnected: {
+    if (!root.wifiDevice || !root.wifiDevice.networks || !root.wifiDevice.networks.values) return false
+    var nets = root.wifiDevice.networks.values
+    for (var j = 0; j < nets.length; j++)
+      if (nets[j] && nets[j].connected) return true
+    return false
+  }
+  readonly property bool online: root.wired || root.wifiConnected
 
-  text: root.online ? "\uf1eb" : "\uf00d"
-  color: root.online ? Config.color("foreground", "#ffffff") : Config.color("muted", "#9a9a9a")
-  font.family: Config.value(Config.font, "family", "monospace")
-  font.pixelSize: Config.value(Config.font, "size", 12)
-  verticalAlignment: Text.AlignVCenter
+  glyph: root.wired ? "󰈀" : (root.online || Networking.wifiEnabled ? "󰖟" : "󰖪")
+  active: root.ui && root.ui.popup === "network"
+  textColor: root.online ? Config.color("foreground", "#ffffff") : Config.color("muted", "#9a9a9a")
+  onClicked: root.togglePopup("network")
 }

@@ -1,23 +1,21 @@
 import QtQuick
-import Quickshell
 import Quickshell.Services.Pipewire
 import ".."
 
-Text {
+BarButton {
   id: root
 
   readonly property var sink: Pipewire.defaultAudioSink
+  readonly property bool muted: !root.sink || !root.sink.audio || root.sink.audio.muted
 
   PwObjectTracker { objects: root.sink ? [root.sink] : [] }
 
-  text: !root.sink ? "\uf026" : (root.sink.audio.muted ? "\uf026" : "\uf028")
-  color: Config.color("foreground", "#ffffff")
-  font.family: Config.value(Config.font, "family", "monospace")
-  font.pixelSize: Config.value(Config.font, "size", 12)
-  verticalAlignment: Text.AlignVCenter
-
-  MouseArea {
-    anchors.fill: parent
-    onClicked: Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+  glyph: root.muted ? "󰝟" : "󰕾"
+  active: root.ui && root.ui.popup === "audio"
+  textColor: root.muted ? Config.color("muted", "#9a9a9a") : Config.color("foreground", "#ffffff")
+  onClicked: root.togglePopup("audio")
+  onWheel: function(delta) {
+    if (!root.sink || !root.sink.audio) return
+    root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + delta * 0.05))
   }
 }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "."
@@ -9,34 +8,48 @@ PanelWindow {
   required property var modelData
   screen: modelData
 
-  readonly property int gap: Config.value(Config.bar, "spacing", 10)
+  property var ui
+  property var notifier
+
+  readonly property int gap: Config.value(Config.bar, "spacing", 6)
+  readonly property int padding: Config.value(Config.bar, "padding", 8)
 
   anchors { top: true; left: true; right: true }
   implicitHeight: Config.value(Config.bar, "height", 26)
-  color: Config.color("barBackground", "#cc101010")
+  color: Config.color("barBackground", "#191919")
   exclusionMode: ExclusionMode.Auto
 
-  RowLayout {
+  Item {
     anchors.fill: parent
-    anchors.leftMargin: Config.value(Config.bar, "padding", 8)
-    anchors.rightMargin: Config.value(Config.bar, "padding", 8)
-    spacing: bar.gap
+    anchors.leftMargin: bar.padding
+    anchors.rightMargin: bar.padding
 
     WidgetRow {
+      id: leftRow
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      ui: bar.ui
+      notifier: bar.notifier
       widgets: Config.value(Config.bar, "left", [])
       gap: bar.gap
     }
 
-    Item { Layout.fillWidth: true }
-
     WidgetRow {
+      id: centerRow
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.verticalCenter: parent.verticalCenter
+      ui: bar.ui
+      notifier: bar.notifier
       widgets: Config.value(Config.bar, "center", [])
       gap: bar.gap
     }
 
-    Item { Layout.fillWidth: true }
-
     WidgetRow {
+      id: rightRow
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      ui: bar.ui
+      notifier: bar.notifier
       widgets: Config.value(Config.bar, "right", [])
       gap: bar.gap
     }

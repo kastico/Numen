@@ -1,0 +1,80 @@
+#!/bin/sh
+# Workspace layout mode adapter: dwindle (tiled), floating, scrolling.
+#   workspace-mode current [workspace-id]
+#   workspace-mode cycle [workspace-id]   -> prints the new mode
+#
+# Uses the desktop's workspace-layout helper when one is available (Omarchy
+# ships omarchy-hyprland-workspace-layout-*), otherwise keeps Numen's own mode
+# file so the bar still cycles visibly.
+set -u
+
+action=${1:-current}
+ws=${2:-}
+
+helper_current=""
+helper_toggle=""
+if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then
+  helper_current=$(command -v omarchy-hyprland-workspace-layout-current)
+  helper_toggle=$(command -v omarchy-hyprland-workspace-layout-toggle 2>/dev/null || true)
+elif [ -n "${OMARCHY_PATH:-}" ] && [ -x "$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-current" ]; then
+  helper_current="$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-current"
+  [ -x "$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-toggle" ] \
+    && helper_toggle="$OMARCHY_PATH/bin/omarchy-hyprland-workspace-layout-toggle"
+fi
+helper_dir=""
+[ -n "$helper_current" ] && helper_dir=$(dirname "$helper_current")
+
+if [ -z "$ws" ]; then
+  ws=$(hyprctl activeworkspace -j 2>/dev/null | sed -n 's/.*"id": *\([0-9][0-9]*\).*/\1/p' | head -n 1)
+fi
+ws=${ws:-0}
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/numen/workspace-modes"
+mode_file="$state_dir/$ws.mode"
+
+valid_mode() {
+  case "$1" in
+    dwindle|floating|scrolling) printf '%s\n' "$1" ;;
+    *) printf 'dwindle\n' ;;
+  esac
+}
+
+current_mode() {
+  if [ -n "$helper_current" ]; then
+    mode=$(PATH="$helper_dir:$PATH" "$helper_current" ${ws:+$ws} 2>/dev/null | head -n 1 | tr -d '\r\n')
+    [ -n "$mode" ] && { valid_mode "$mode"; return; }
+  fi
+  if [ -r "$mode_file" ]; then
+    valid_mode "$(tr -d '\r\n' < "$mode_file")"
+    return
+  fi
+  printf 'dwindle\n'
+}
+
+case "$action" in
+  current)
+    current_mode
+    ;;
+  cycle)
+    if [ -n "$helper_toggle" ]; then
+      PATH="$helper_dir:$PATH" "$helper_toggle" next >/dev/null 2>&1 || true
+      current_mode
+      exit 0
+    fi
+    # shortcut: fallback records the mode but only a layout helper applies the
+    # actual window layout; add a Hyprland apply path when no helper is present.
+    mode=$(current_mode)
+    case "$mode" in
+      dwindle) mode=floating ;;
+      floating) mode=scrolling ;;
+      *) mode=dwindle ;;
+    esac
+    mkdir -p "$state_dir" 2>/dev/null
+    printf '%s\n' "$mode" > "$mode_file" 2>/dev/null || true
+    printf '%s\n' "$mode"
+    ;;
+  *)
+    echo "usage: workspace-mode current [id] | cycle [id]" >&2
+    exit 2
+    ;;
+esac

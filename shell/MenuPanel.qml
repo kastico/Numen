@@ -4,8 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "."
 
-// Dropdown menu anchored to the top-left of the screen (the bar's menu button
-// lives there in the default layout).
+// Centered command menu opened from the Numen sigil.
 PanelWindow {
   id: menu
 
@@ -16,19 +15,20 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-  readonly property int cardWidth: Config.value(Config.tokens.menu, "width", 260)
-  readonly property int rowHeight: 28
+  readonly property int cardWidth: Config.value(Config.tokens.menu, "width", 300)
+  readonly property int rowHeight: Config.value(Config.tokens.menu, "rowHeight", 36)
+  readonly property int fontSize: Config.value(Config.tokens.menu, "fontSize", 14)
   property var stack: ["root"]
 
   readonly property var items: ({
-    "applications": { label: "Applications", icon: "\uf002", action: "launcher" },
-    "terminal": { label: "Terminal", icon: "\uf120", action: "terminal" },
-    "files": { label: "Files", icon: "\uf07b", action: "files" },
-    "power": { label: "Power", icon: "\uf011", submenu: ["lock", "logout", "reboot", "shutdown"] },
-    "lock": { label: "Lock", icon: "\uf023", action: "lock" },
-    "logout": { label: "Log Out", icon: "\uf08b", action: "logout" },
-    "reboot": { label: "Reboot", icon: "\uf021", action: "reboot" },
-    "shutdown": { label: "Shut Down", icon: "\uf011", action: "shutdown" }
+    "applications": { label: "Applications", icon: "󰀻", action: "launcher" },
+    "terminal": { label: "Terminal", icon: "󰆍", action: "terminal" },
+    "files": { label: "Files", icon: "󰉋", action: "files" },
+    "power": { label: "Power", icon: "󰐥", submenu: ["lock", "logout", "reboot", "shutdown"] },
+    "lock": { label: "Lock", icon: "󰌾", action: "lock" },
+    "logout": { label: "Log Out", icon: "󰈆", action: "logout" },
+    "reboot": { label: "Reboot", icon: "󰜉", action: "reboot" },
+    "shutdown": { label: "Shut Down", icon: "󰐥", action: "shutdown" }
   })
 
   readonly property string activeMenu: stack[stack.length - 1]
@@ -91,16 +91,13 @@ PanelWindow {
 
   PopupCard {
     id: card
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.topMargin: Config.value(Config.bar, "height", 26) + 4
-    anchors.leftMargin: Config.value(Config.bar, "padding", 8)
+    anchors.centerIn: parent
     width: menu.cardWidth
-    height: column.implicitHeight + 8
+    height: column.implicitHeight + 12
 
     Column {
       id: column
-      anchors { top: parent.top; left: parent.left; right: parent.right; margins: 4 }
+      anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
 
       Repeater {
         model: menu.currentIds()
@@ -118,33 +115,33 @@ PanelWindow {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 10
-            width: 18
+            anchors.leftMargin: 14
+            width: 22
             text: row.entry ? row.entry.icon : ""
             color: Config.color("muted", "#9a9a9a")
             font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: Config.value(Config.font, "size", 12)
+            font.pixelSize: menu.fontSize
           }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 34
+            anchors.leftMargin: 46
             text: row.entry ? row.entry.label : ""
             color: Config.color("foreground", "#ffffff")
             font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: Config.value(Config.font, "size", 12)
+            font.pixelSize: menu.fontSize
           }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: 14
             visible: row.entry && row.entry.submenu !== undefined
-            text: "\uf054"
+            text: "\u203a"
             color: Config.color("muted", "#9a9a9a")
             font.family: Config.value(Config.font, "family", "monospace")
-            font.pixelSize: Config.value(Config.font, "size", 10)
+            font.pixelSize: menu.fontSize + 2
           }
 
           MouseArea {

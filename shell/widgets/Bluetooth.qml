@@ -3,20 +3,18 @@ import Quickshell
 import Quickshell.Bluetooth
 import ".."
 
-Text {
+BarButton {
   id: root
 
   readonly property var adapter: Bluetooth.defaultAdapter
-  readonly property bool powered: adapter !== null && adapter.enabled
+  readonly property var devices: Bluetooth.devices && Bluetooth.devices.values ? Bluetooth.devices.values : []
+  readonly property bool powered: root.adapter !== null && root.adapter.enabled
+  readonly property bool connected: root.devices.some(function(d) { return d && d.connected })
 
-  text: "\uf293"
-  color: root.powered ? Config.color("foreground", "#ffffff") : Config.color("muted", "#9a9a9a")
-  font.family: Config.value(Config.font, "family", "monospace")
-  font.pixelSize: Config.value(Config.font, "size", 12)
-  verticalAlignment: Text.AlignVCenter
-
-  MouseArea {
-    anchors.fill: parent
-    onClicked: if (root.adapter) root.adapter.enabled = !root.adapter.enabled
-  }
+  glyph: !root.powered ? "󰂲" : (root.connected ? "󰂱" : "󰂯")
+  active: root.ui && root.ui.popup === "bluetooth"
+  textColor: !root.powered
+    ? Config.color("muted", "#9a9a9a")
+    : root.connected ? Config.color("accent", "#f04a32") : Config.color("foreground", "#ffffff")
+  onClicked: root.togglePopup("bluetooth")
 }

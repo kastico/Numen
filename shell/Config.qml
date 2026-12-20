@@ -32,7 +32,13 @@ Item {
   // stay independent of each other's object tree.
   function ipc(target, method, args) {
     var cmd = ["qs", "-p", Quickshell.shellPath("."), "ipc", "call", target, method]
-    if (args !== undefined) cmd.push(JSON.stringify(args))
+    if (args !== undefined) {
+      if (Array.isArray(args)) {
+        for (var i = 0; i < args.length; i++) cmd.push(String(args[i]))
+      } else {
+        cmd.push(String(args))
+      }
+    }
     Quickshell.execDetached(cmd)
   }
 

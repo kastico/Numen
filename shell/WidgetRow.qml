@@ -2,19 +2,25 @@ import QtQuick
 import QtQuick.Layouts
 import "."
 
-// Renders a list of widget names from tokens.json. A name is a file in
-// widgets/ ("Clock") unless it contains a slash ("widgets/MyWidget.qml").
+// Renders a list of widget entries from tokens.json. Entries are built-in
+// names, QML paths, or extension ids; WidgetHost resolves each one.
 RowLayout {
+  id: row
+
   property var widgets: []
+  property var ui
+  property var notifier
   property int gap: 6
-  spacing: gap
+
+  spacing: row.gap
 
   Repeater {
-    model: widgets
+    model: row.widgets
 
-    Loader {
-      required property string modelData
-      source: modelData.indexOf("/") >= 0 ? modelData : "widgets/" + modelData + ".qml"
+    WidgetHost {
+      Layout.alignment: Qt.AlignVCenter
+      ui: row.ui
+      notifier: row.notifier
     }
   }
 }

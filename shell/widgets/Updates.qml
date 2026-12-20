@@ -30,7 +30,7 @@ Text {
     onTriggered: check.running = true
   }
 
-  text: "\uf0ed"
+  text: "󰇚"
   color: root.info.count > 0 ? Config.color("accent", "#f04a32") : Config.color("foreground", "#ffffff")
   font.family: Config.value(Config.font, "family", "monospace")
   font.pixelSize: Config.value(Config.font, "size", 12)
