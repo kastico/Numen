@@ -12,7 +12,7 @@ Row {
   readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
   readonly property var toplevels: Hyprland.toplevels ? Hyprland.toplevels.values : []
   readonly property int maxAppIcons: Config.value(Config.bar, "workspaceAppIcons", 3)
-  readonly property int appIconSize: Math.round(Config.value(Config.bar, "height", 31) * 0.38)
+  readonly property int appIconSize: Math.round(Config.value(Config.bar, "height", 31) * 0.42)
 
   readonly property var sorted: {
     var list = Hyprland.workspaces && Hyprland.workspaces.values ? Hyprland.workspaces.values.slice() : []
@@ -94,17 +94,13 @@ Row {
         Repeater {
           model: chip.windows.slice(0, root.maxAppIcons)
 
-          Image {
+          Text {
             required property var modelData
             anchors.verticalCenter: parent.verticalCenter
-            width: root.appIconSize
-            height: root.appIconSize
-            sourceSize.width: root.appIconSize * 2
-            sourceSize.height: root.appIconSize * 2
-            source: Quickshell.iconPath(root.appIdOf(modelData), "application-x-executable")
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            smooth: true
+            text: Config.appIcon(root.appIdOf(modelData))
+            color: chip.active ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f")
+            font.family: Config.value(Config.font, "family", "monospace")
+            font.pixelSize: root.appIconSize
             Accessible.ignored: true
           }
         }

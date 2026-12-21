@@ -1,0 +1,25 @@
+{
+  "default": "\uF1B2",
+  "apps": {
+    "com.mitchellh.ghostty": "\uF120",
+    "kitty": "\uF120",
+    "foot": "\uF120",
+    "org.gnome.Console": "\uF120",
+    "zen": "\uF269",
+    "firefox": "\uF269",
+    "chromium": "\uF268",
+    "google-chrome": "\uF268",
+    "org.gnome.Nautilus": "\uF07B",
+    "org.gnome.nautilus": "\uF07B",
+    "code": "\uF121",
+    "codium": "\uF121",
+    "org.neovim.nvim": "\uF121",
+    "spotify": "\uF001",
+    "mpv": "\uF03D",
+    "vlc": "\uF03D",
+    "discord": "\uF086",
+    "thunderbird": "\uF0E0",
+    "gimp": "\uF1FC",
+    "libreoffice-writer": "\uF15C"
+  }
+}

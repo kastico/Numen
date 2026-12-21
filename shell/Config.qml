@@ -31,6 +31,10 @@ Item {
   property var apps: root.defaultApps
   property int desktopRevision: 0
 
+  property var appIconDefaults: ({})
+  property var appIconOverrides: ({})
+  property var appIcons: ({})
+
   function value(section, key, fallback) {
     var v = section ? section[key] : undefined
     return v === undefined || v === null ? fallback : v
@@ -68,6 +72,19 @@ Item {
 
   function refreshApps() {
     root.apps = root.merge(root.defaultApps, root.appsOverrides || ({}))
+  }
+
+  function refreshAppIcons() {
+    root.appIcons = root.merge(root.appIconDefaults, root.appIconOverrides)
+  }
+
+  // Glyph for a running app, by Wayland appId. The default font glyph is the
+  // last resort so an unknown app still gets an icon.
+  function appIcon(appId) {
+    var map = root.appIcons || ({})
+    var apps = map.apps || ({})
+    var id = String(appId || "")
+    return apps[id] || apps[id.toLowerCase()] || map.default || "\uf1b2"
   }
 
   function refresh() {
@@ -171,6 +188,43 @@ Item {
     onLoadFailed: {
       root.appsOverrides = ({})
       root.refreshApps()
+    }
+  }
+
+  FileView {
+    path: Quickshell.shellPath("app-icons.json")
+    watchChanges: true
+    onLoaded: {
+      try {
+        root.appIconDefaults = JSON.parse(text()) || ({})
+      } catch (e) {
+        root.appIconDefaults = ({})
+      }
+      root.refreshAppIcons()
+    }
+    onFileChanged: reload()
+    onLoadFailed: {
+      root.appIconDefaults = ({})
+      root.refreshAppIcons()
+    }
+  }
+
+  FileView {
+    path: root.userDir + "/app-icons.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      try {
+        root.appIconOverrides = JSON.parse(text()) || ({})
+      } catch (e) {
+        root.appIconOverrides = ({})
+      }
+      root.refreshAppIcons()
+    }
+    onFileChanged: reload()
+    onLoadFailed: {
+      root.appIconOverrides = ({})
+      root.refreshAppIcons()
     }
   }
 

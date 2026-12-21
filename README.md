@@ -51,6 +51,8 @@ Numen is designed to be easy to edit and easy to make your own.
 - `shell/widgets/`: custom QML widgets (instruments), referenced by name in the bar layout
 - `shell/actions.json`: Workbench actions, grouped by intent; user overrides in
   `~/.config/numen/actions.json` replace a group or append a new one
+- `shell/app-icons.json`: bar glyph per app id (Nerd Font codepoints); user
+  overrides in `~/.config/numen/app-icons.json`
 - `~/.config/numen/apps.json`: default applications chosen in Shape → Defaults
 - `platform/dev-tools.json`: development tools offered in Settings → Dev Tools
   (distro packages, npm packages or uv tools)
