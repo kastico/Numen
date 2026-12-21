@@ -132,7 +132,7 @@ Row {
             readonly property var agent: root.agentFor(modelData)
             readonly property var terminal: root.terminalFor(modelData)
             readonly property string status: agent ? String(agent.status || "") : ""
-            readonly property bool agentBusy: status === "working" || status === "running"
+            readonly property bool agentBusy: status === "working"
             readonly property bool attention: status === "attention"
             readonly property bool commandRunning: !agent && terminal ? !!terminal.busy : false
             readonly property bool live: agentBusy || attention || commandRunning

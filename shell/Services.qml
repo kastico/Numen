@@ -20,7 +20,7 @@ QtObject {
   property int workspaceId: -1
 
   readonly property bool agentsLive: root.agents.some(function(a) {
-    return a && (a.status === "working" || a.status === "running" || a.status === "attention")
+    return a && (a.status === "working" || a.status === "attention")
   }) || root.terminals.some(function(t) { return t && t.busy })
 
   function refreshAgents() {
