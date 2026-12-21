@@ -4,7 +4,7 @@ import QtQuick
 // WidgetHost injects `bar`, `ui` and `notifier` when those properties exist:
 //   bar      palette/geometry (barForeground, background, accent, urgent,
 //            fontFamily, barSize, vertical, run(command))
-//   ui       shared shell state (popups, island pin)
+//   ui       shared shell state (popups, pinned panels)
 //   notifier notification list
 Item {
   id: root

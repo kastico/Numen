@@ -16,9 +16,9 @@ Item {
   property bool open: false
   property Item focusTarget: null
   property Item content: null
-  // Set while the island hosts this panel: the card then follows that item's
+  // Set while a host embeds this panel: the card then follows that item's
   // screen rectangle and draws no background of its own, so the panel looks
-  // like an island page instead of a floating popup.
+  // like an embedded page instead of a floating popup.
   property Item embeddedHost: null
   readonly property bool embedded: root.embeddedHost !== null
   readonly property rect embeddedRect: {

@@ -176,7 +176,6 @@ PanelWindow {
     } else if (entry.kind === "widget") {
       var popup = launcher.popupFor(entry.id)
       if (popup !== "" && launcher.ui) launcher.ui.openPopup(popup)
-      else Config.ipc("island", "extension", entry.id)
     }
   }
 
@@ -243,7 +242,7 @@ PanelWindow {
 
   Process {
     id: widgetsProc
-    command: [Config.platformDir + "/island-widgets", "list"]
+    command: [Config.platformDir + "/widgets", "list"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {

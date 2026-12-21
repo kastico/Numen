@@ -20,7 +20,7 @@ Numen is an instrument for craft, not a Windows-style toolbar. Its default
 palette is ink and red: obsidian `#0e1114`, parchment `#e6dfd1`, red accent
 `#f04a32`, with brass `#d6a84b` and verdigris `#56b7a5` available as secondary
 customization choices. Cards and menus are chamfered surfaces, the center is
-the Island (Presence), and the menu is the **Workbench** — a centered,
+the **Workbench** — a centered,
 keyboard-first command surface organized by intent:
 
 - **Cast** — launch and open (Applications, Browser, Terminal, Files, Editor)
@@ -56,7 +56,7 @@ Numen is designed to be easy to edit and easy to make your own.
   (distro packages, npm packages or uv tools)
 
 Themes are token-driven: colors, `font.display`, `window.chamfer`, `motion`,
-`workbench`, `island`, and the ink/brass palette all live in `shell/tokens.json`
+`workbench` and the ink/brass palette all live in `shell/tokens.json`
 and deep-merge with `~/.config/numen/tokens.json`.
 
 ## Settings
@@ -120,8 +120,8 @@ an extension id.
   `"ext:<id>"`
 
 Widgets are ordinary QML components. If they declare `property var ui` or
-`property var notifier`, the bar injects shared shell state (popup state/island
-pin and the notification list). Extensions that declare `property QtObject bar`
+`property var notifier`, the bar injects shared shell state (popup state
+and the notification list). Extensions that declare `property QtObject bar`
 receive a lightweight host with Numen's palette and bar geometry.
 
 ### Create an extension
@@ -160,61 +160,6 @@ Plugins run unsandboxed as ordinary QML. Coverage is intentionally partial:
 plugins that depend on Omarchy shell services, IPC namespaces, or external CLIs
 may render with limited actions, and a missing component is skipped with a
 warning rather than breaking the bar.
-
-## Island
-
-The center of the bar is the Island: a compact pill around the clock. While
-music plays its left wing shows album artwork (gently pulsing with a live
-equalizer on the right) like a notch; otherwise it stays just the clock. When
-an agent finishes or needs input, a solid provider-colored circular **badge**
-(one color per agent, no glyph) briefly appears on the right side instead of a
-large notification. The pill has the
-accent red border while active and morphs downward on hover into a panel that
-grows out of the bar (same bar color, square top join, red outline, rendered on
-the bar's layer instead of floating above everything). The transition runs on
-one animated progress value inside a fixed surface, so it never resizes the
-Wayland window. Clicking pins it, `Esc` or moving away closes it, and the shell
-IPC still works:
-
-```
-numen ipc call island toggle
-numen ipc call island open
-numen ipc call island close
-```
-
-The panel has four tabs:
-
-- **Agents**: live sessions from `platform/agents`, which reads local pi
-  session files and the OpenCode database (both read-only) for project, current
-  action, model, status and elapsed time. Clicking a session focuses its
-  terminal window through Hyprland.
-- **Music**: now-playing page driven by MPRIS with large artwork, title/artist,
-  a seekable timeline and transport controls.
-- **Tools**: live tiles for the widgets/extensions enabled in `island.widgets`
-  (one independent list from `bar.right`). Each tile renders the real widget;
-  clicking it opens that widget's content **inside the Island as a page**
-  instead of a popup, with a back button. Widgets that live on the right side of
-  the bar keep opening their normal popups/menus from the bar.
-- **Settings**: compact badges mode (`finish` = event badges only, `running` =
-  one colored badge per live agent, `off`), music artwork + bars toggle, music
-  wing style (`art cover`, or `song name`: a centered media pill with the
-  ellipsized song title, clock, badges and equalizer, plus a left-to-right
-  accent shine sweeping the title while playing), alert toggles for
-  finish/input, and the **island widgets**
-  grid. Every available
-  widget/extension (built-ins, `~/.config/numen/widgets/*.qml`,
-  `~/.config/numen/extensions/<id>/`) appears there; clicking a tile toggles
-  whether it is shown in the Island (`island.widgets`), with a filled green dot
-  when enabled and a ring when off. `platform/island-widgets` and
-  `platform/island-config` write overrides to `~/.config/numen/tokens.json`
-  (preserving other keys) and reload live.
-
-`bar.right` stays the list for the bar itself and remains editable in tokens, so
-a newly installed widget can be placed only in the Island without touching the
-bar.
-
-Size, corner timing, card height, polling delays, badge duration, initial page
-and colors live in the `island` and `colors` sections of `tokens.json`.
 
 ## AI usage
 
@@ -264,8 +209,7 @@ The **Sandboxes** bar widget (enable it in Settings → Extensions) opens a lens
 with every sandbox, its state and what it shares; click one to enter it. The
 Workbench **Sandboxes** row lists the same and opens a detail page with what it
 can write and read, what is hidden, the display and network toggles, every share
-and any live agent inside. Typing a name creates one. Sandboxed agent sessions
-also get a sandbox chip in the Island's Agents page.
+and any live agent inside. Typing a name creates one.
 
 `start` keeps a detached sandbox alive (a session) so `attach` can join the same
 namespaces from your terminal; `open` attaches automatically while a session is
@@ -280,7 +224,7 @@ Bubblewrap can be installed from **Settings → Dev Tools**.
 
 `./install.sh --hypr` links `hypr/hyprland.lua` into
 `~/.config/hypr/hyprland.lua` (Hyprland 0.57+ Lua config provider). It starts
-Numen on login and defines the Numen launcher / island / workspace keys.
+Numen on login and defines the Numen launcher / workbench / workspace keys.
 Legacy `hypr/*.conf` fragments remain for older Hyprland builds.
 
 ## Requirements

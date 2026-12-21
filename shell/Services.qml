@@ -5,8 +5,8 @@ import Quickshell.Io
 import "."
 
 // One poller for data every screen shares. Every screen instantiates the whole
-// bar, Island and widget set, so polling from the widgets would run the same
-// process N times per monitor. Widgets, Island pages and popups read these
+// bar and widget set, so polling from the widgets would run the same
+// process N times per monitor. Widgets and popups read these
 // properties instead and stay stateless.
 QtObject {
   id: root
@@ -42,7 +42,7 @@ QtObject {
     cycleProc.running = true
   }
 
-  // CPU/RAM/GPU for the bar widget, the Island tools page and the popup.
+  // CPU/RAM/GPU for the bar widget and the popup.
   // One caller also keeps the CPU sample in platform/system-stats honest.
   property Process statsProc: Process {
     command: [Config.platformDir + "/system-stats"]

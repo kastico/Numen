@@ -97,7 +97,6 @@ end
 
 -- Numen bindings ------------------------------------------------------------
 bind("SUPER + SPACE", "Numen launcher", "numen run ui.launcher")
-bind("SUPER + A", "Numen island", "numen run ui.island")
 bind("SUPER + SHIFT + M", "Numen workbench", "numen run ui.workbench")
 bind("SUPER + SHIFT + P", "Power menu", "numen run ui.power")
 bind("SUPER + SHIFT + D", "Defaults menu", "numen run ui.defaults")

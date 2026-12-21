@@ -7,8 +7,6 @@ QtObject {
   property string popup: ""
   property real popupAnchorX: -1
   property real popupAnchorY: -1
-  property bool islandPinned: false
-  property var island: null
   property var workbench: null
   readonly property bool popupOpen: root.popup !== ""
 
@@ -28,9 +26,5 @@ QtObject {
 
   function closePopup() {
     root.popup = ""
-  }
-
-  function toggleIsland() {
-    root.islandPinned = !root.islandPinned
   }
 }

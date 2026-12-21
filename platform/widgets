@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+# List the widgets and extensions a bar can host.
+#   widgets list -> {"available":[{"id","title","kind"}]}
+# Scans Numen's built-ins, ~/.config/numen/widgets and
+# ~/.config/numen/extensions so the Launcher and Settings can offer them.
+
+import json
+import os
+import sys
+
+HOME = os.path.expanduser("~")
+CONFIG_DIR = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+REPO_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+SHELL_DIR = os.path.join(REPO_DIR, "shell")
+BUILTIN_DIR = os.path.join(SHELL_DIR, "widgets")
+USER_WIDGETS = os.path.join(CONFIG_DIR, "numen", "widgets")
+USER_EXTENSIONS = os.path.join(CONFIG_DIR, "numen", "extensions")
+
+TITLES = {
+    "AiUsage": "AI usage",
+    "Sandboxes": "Sandboxes",
+    "System": "System",
+    "Display": "Display",
+    "Bluetooth": "Bluetooth",
+    "Audio": "Sound",
+    "Network": "Network",
+    "Battery": "Battery",
+    "Updates": "Updates",
+    "Notifications": "Notifications",
+    "Clock": "Clock",
+    "Workspaces": "Workspaces",
+    "Menu": "Menu",
+}
+ORDER = list(TITLES)
+
+
+def read_json(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def available():
+    out = []
+    seen = set()
+
+    def add(identifier, title, kind):
+        if not identifier or identifier in seen:
+            return
+        seen.add(identifier)
+        out.append({"id": identifier, "title": title, "kind": kind})
+
+    found = set()
+    try:
+        for name in os.listdir(BUILTIN_DIR):
+            if name.endswith(".qml"):
+                found.add(name[:-4])
+    except OSError:
+        pass
+    for identifier in ORDER:
+        if identifier in found:
+            add(identifier, TITLES[identifier], "builtin")
+    for identifier in sorted(found - set(ORDER)):
+        add(identifier, identifier, "builtin")
+
+    try:
+        for name in sorted(os.listdir(USER_WIDGETS)):
+            if name.endswith(".qml"):
+                identifier = name[:-4]
+                if identifier not in seen:
+                    add(identifier, identifier, "widget")
+    except OSError:
+        pass
+
+    try:
+        for name in sorted(os.listdir(USER_EXTENSIONS)):
+            folder = os.path.join(USER_EXTENSIONS, name)
+            if not os.path.isdir(folder):
+                continue
+            manifest = read_json(os.path.join(folder, "manifest.json"))
+            if manifest or os.path.exists(os.path.join(folder, "BarWidget.qml")):
+                title = manifest.get("name") or manifest.get("title") or name
+                add(name, str(title), "extension")
+    except OSError:
+        pass
+    return out
+
+
+def main():
+    args = sys.argv[1:]
+    command = args[0] if args else "list"
+    if command == "list":
+        print(json.dumps({"available": available()}, separators=(",", ":")))
+        return
+    raise SystemExit("usage: widgets [list]")
+
+
+if __name__ == "__main__":
+    main()

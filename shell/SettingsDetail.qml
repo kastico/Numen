@@ -236,7 +236,7 @@ FocusScope {
 
   Process {
     id: extProc
-    command: [Config.platformDir + "/island-widgets", "list"]
+    command: [Config.platformDir + "/widgets", "list"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {
@@ -246,7 +246,7 @@ FocusScope {
           for (var i = 0; i < available.length; i++) {
             var item = available[i]
             if (!item || !item.id) continue
-            if (item.id === "Menu" || item.id === "Workspaces" || item.id === "Island") continue
+            if (item.id === "Menu" || item.id === "Workspaces") continue
             out.push(item)
           }
           root.extensionList = out
@@ -388,13 +388,6 @@ FocusScope {
         SettingAction {
           label: "Open extensions folder"; hint: Config.userDir + "/extensions"
           onTriggered: root.openFolder(Config.userDir + "/extensions")
-        }
-        SettingAction {
-          label: "Island content"; hint: "Choose widgets, badges, music wings and alert toggles in the Island Settings tab"
-          onTriggered: {
-            if (root.workbench) root.workbench.visible = false
-            Quickshell.execDetached([Config.platformDir + "/action", "run", "ui.island"])
-          }
         }
         Text {
           visible: root.extensionList.length === 0
@@ -609,7 +602,7 @@ FocusScope {
           onChanged: function(next) { root.setAccent(next) }
         }
         SettingChoice {
-          label: "Background"; hint: "Bar and Island ink tone"
+          label: "Background"; hint: "Bar ink tone"
           value: String(Config.color("background", "#0e1114")).toLowerCase()
           options: [
             { value: "#0e1114", label: "Ink", swatch: "#0e1114" },
@@ -620,7 +613,7 @@ FocusScope {
           onChanged: function(next) { root.setBackground(next) }
         }
         SettingAction {
-          label: "All color tokens"; hint: "Muted, surfaces and island details"
+          label: "All color tokens"; hint: "Muted and surface details"
           value: "Edit tokens"
           onTriggered: root.editFile(Config.userDir + "/tokens.json")
         }

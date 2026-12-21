@@ -311,35 +311,62 @@
           "label": "Screenshot Screen",
           "glyph": "󰹑",
           "hint": "Whole monitor",
-          "exec": ["hyprshot", "-m", "output", "-s"]
+          "exec": [
+            "hyprshot",
+            "-m",
+            "output",
+            "-s"
+          ]
         },
         {
           "id": "capture.region",
           "label": "Screenshot Region",
           "glyph": "󰒅",
           "hint": "Select an area",
-          "exec": ["hyprshot", "-m", "region", "-s"]
+          "exec": [
+            "hyprshot",
+            "-m",
+            "region",
+            "-s"
+          ]
         },
         {
           "id": "capture.window",
           "label": "Screenshot Window",
           "glyph": "󰖯",
           "hint": "Click a window",
-          "exec": ["hyprshot", "-m", "window", "-s"]
+          "exec": [
+            "hyprshot",
+            "-m",
+            "window",
+            "-s"
+          ]
         },
         {
           "id": "capture.active",
           "label": "Screenshot Active Window",
           "glyph": "󰖲",
           "hint": "The focused window",
-          "exec": ["hyprshot", "-m", "window", "-m", "active", "-s"]
+          "exec": [
+            "hyprshot",
+            "-m",
+            "window",
+            "-m",
+            "active",
+            "-s"
+          ]
         },
         {
           "id": "capture.clipboard",
           "label": "Screenshot to Clipboard",
           "glyph": "󰅌",
           "hint": "Region, clipboard only",
-          "exec": ["hyprshot", "-m", "region", "--clipboard-only"]
+          "exec": [
+            "hyprshot",
+            "-m",
+            "region",
+            "--clipboard-only"
+          ]
         }
       ]
     },
@@ -403,14 +430,6 @@
           "label": "Launcher",
           "qs": [
             "launcher",
-            "toggle"
-          ]
-        },
-        {
-          "id": "ui.island",
-          "label": "Island",
-          "qs": [
-            "island",
             "toggle"
           ]
         },

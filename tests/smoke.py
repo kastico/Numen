@@ -59,15 +59,8 @@ def action_registry():
         assert isinstance(group.get("actions", []), list), "actions must be a list"
 
 
-def island_config():
-    config = json.loads(run("island-config", "get").stdout)
-    assert config["badges"] in ("finished", "running", "off"), "badges invalid"
-    assert isinstance(config["badgeDuration"], int), "badgeDuration must be int"
-
-
-def island_widgets():
-    data = json.loads(run("island-widgets", "list").stdout)
-    assert isinstance(data["widgets"], list), "widgets must be a list"
+def widgets():
+    data = json.loads(run("widgets", "list").stdout)
     assert isinstance(data["available"], list), "available must be a list"
 
 
@@ -179,8 +172,7 @@ for name, fn in [
     ("system-stats", system_stats),
     ("workspace-mode", workspace_mode),
     ("action list", action_registry),
-    ("island-config", island_config),
-    ("island-widgets", island_widgets),
+    ("widgets", widgets),
     ("defaults", defaults),
     ("brightness", brightness),
     ("night-light", night_light),
