@@ -35,6 +35,14 @@ Item {
   property var appIconOverrides: ({})
   property var appIcons: ({})
 
+  // Simple Icons ships in shell/fonts; its glyphs are hex codepoints in app-icons.json.
+  readonly property string appIconFamily: appIconFont.name
+
+  FontLoader {
+    id: appIconFont
+    source: Qt.resolvedUrl("fonts/SimpleIcons.ttf")
+  }
+
   function value(section, key, fallback) {
     var v = section ? section[key] : undefined
     return v === undefined || v === null ? fallback : v
@@ -78,13 +86,15 @@ Item {
     root.appIcons = root.merge(root.appIconDefaults, root.appIconOverrides)
   }
 
-  // Glyph for a running app, by Wayland appId. The default font glyph is the
-  // last resort so an unknown app still gets an icon.
+  // Glyph for a running app, by Wayland appId. Values are hex codepoints from
+  // simple-icons.json; the default covers apps with no entry.
   function appIcon(appId) {
     var map = root.appIcons || ({})
     var apps = map.apps || ({})
     var id = String(appId || "")
-    return apps[id] || apps[id.toLowerCase()] || map.default || "\uf1b2"
+    var code = apps[id] || apps[id.toLowerCase()] || map.default || "ee26"
+    var point = parseInt(code, 16)
+    return isNaN(point) ? "" : String.fromCodePoint(point)
   }
 
   function refresh() {

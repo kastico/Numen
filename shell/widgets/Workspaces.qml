@@ -99,7 +99,7 @@ Row {
             anchors.verticalCenter: parent.verticalCenter
             text: Config.appIcon(root.appIdOf(modelData))
             color: chip.active ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f")
-            font.family: Config.value(Config.font, "family", "monospace")
+            font.family: Config.appIconFamily || Config.value(Config.font, "family", "monospace")
             font.pixelSize: root.appIconSize
             Accessible.ignored: true
           }
