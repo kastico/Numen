@@ -13,6 +13,7 @@ QtObject {
 
   property var stats: ({ cpu: 0, ram: { percent: 0, usedMb: 0, totalMb: 0 }, gpu: { percent: null } })
   property var agents: []
+  property var terminals: []
   property var sandboxes: []
   property var aiProviders: []
   property string workspaceMode: "dwindle"
@@ -20,7 +21,7 @@ QtObject {
 
   readonly property bool agentsLive: root.agents.some(function(a) {
     return a && (a.status === "working" || a.status === "running" || a.status === "attention")
-  })
+  }) || root.terminals.some(function(t) { return t && t.busy })
 
   function refreshAgents() {
     if (!agentsProc.running) agentsProc.running = true
@@ -61,7 +62,8 @@ QtObject {
     onTriggered: if (!root.statsProc.running) root.statsProc.running = true
   }
 
-  // Coding agent sessions: poll fast while something is live, slow when idle.
+  // Coding agent sessions and terminal foreground jobs: poll fast while
+  // something is live, slow when idle.
   property Process agentsProc: Process {
     command: [Config.platformDir + "/agents"]
     stdout: StdioCollector {
@@ -69,6 +71,7 @@ QtObject {
         try {
           var data = JSON.parse(text)
           if (data && Array.isArray(data.agents)) root.agents = data.agents
+          if (data && Array.isArray(data.terminals)) root.terminals = data.terminals
         } catch (e) {
           console.warn("Numen: invalid agents JSON: " + e)
         }

@@ -34,10 +34,14 @@ Row {
     return out
   }
 
+  function windowPidOf(toplevel) {
+    return toplevel.lastIpcObject ? toplevel.lastIpcObject.pid : undefined
+  }
+
   // Agent session whose terminal window is this toplevel. Matched by pid, so
   // every window of one multi-window terminal shares the same badge.
   function agentFor(toplevel) {
-    var pid = toplevel.lastIpcObject ? toplevel.lastIpcObject.pid : undefined
+    var pid = root.windowPidOf(toplevel)
     if (pid === undefined || pid === null) return null
     var list = Services.agents || []
     var found = null
@@ -48,6 +52,18 @@ Row {
       if (!found) found = agent
     }
     return found
+  }
+
+  // Foreground job state for this toplevel's terminal, from platform/agents.
+  function terminalFor(toplevel) {
+    var pid = root.windowPidOf(toplevel)
+    if (pid === undefined || pid === null) return null
+    var list = Services.terminals || []
+    for (var i = 0; i < list.length; i++) {
+      var terminal = list[i]
+      if (terminal && Number(terminal.pid) === Number(pid)) return terminal
+    }
+    return null
   }
 
   function modeGlyph(mode) {
@@ -114,41 +130,82 @@ Row {
             id: appIcon
             required property var modelData
             readonly property var agent: root.agentFor(modelData)
+            readonly property var terminal: root.terminalFor(modelData)
             readonly property string status: agent ? String(agent.status || "") : ""
-            readonly property bool busy: status === "working" || status === "running"
+            readonly property bool agentBusy: status === "working" || status === "running"
             readonly property bool attention: status === "attention"
+            readonly property bool commandRunning: !agent && terminal ? !!terminal.busy : false
+            readonly property bool live: agentBusy || attention || commandRunning
+            readonly property int pulseDuration: attention ? 320 : (agentBusy ? 650 : 900)
+            readonly property real pulseMin: attention ? 0.15 : (agentBusy ? 0.4 : 0.55)
+
             property real breath: 1
+            property real flash: 0
+            property bool seenLive: false
+            property bool justFinished: false
+
+            onLiveChanged: {
+              if (live) seenLive = true
+              else if (seenLive) {
+                seenLive = false
+                justFinished = true
+                doneTimer.restart()
+              }
+            }
+
+            // A delegate can be born already busy; no change signal will fire.
+            Component.onCompleted: appIcon.seenLive = appIcon.live
 
             anchors.verticalCenter: parent.verticalCenter
             width: root.appIconSize
             height: root.appIconSize
 
+            Timer {
+              id: doneTimer
+              interval: 1500
+              onTriggered: appIcon.justFinished = false
+            }
+
             Text {
               id: appGlyph
               anchors.centerIn: parent
               text: Config.appIcon(root.appIdOf(appIcon.modelData))
-              color: appIcon.busy || appIcon.attention
+              color: appIcon.attention || appIcon.agentBusy
                 ? Config.color("accent", "#f04a32")
-                : (chip.active ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f"))
+                : appIcon.commandRunning
+                  ? Config.color("brass", "#d6a84b")
+                  : appIcon.justFinished && appIcon.flash > 0.5
+                    ? Config.color("success", "#56b7a5")
+                    : (chip.active ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f"))
               font.family: Config.appIconFamily
               font.pixelSize: root.appIconSize
               Accessible.ignored: true
-              opacity: appIcon.busy || appIcon.attention ? appIcon.breath : 1
+              opacity: appIcon.live ? appIcon.breath : 1
             }
 
+            // Agent/command running: breathe. Attention: blink fast.
             SequentialAnimation on breath {
-              running: appIcon.busy || appIcon.attention
+              running: appIcon.live
               loops: Animation.Infinite
               NumberAnimation {
-                from: 1; to: appIcon.attention ? 0.15 : 0.4
-                duration: appIcon.attention ? 320 : 650
+                from: 1; to: appIcon.pulseMin
+                duration: appIcon.pulseDuration
                 easing.type: Easing.InOutSine
               }
               NumberAnimation {
-                from: appIcon.attention ? 0.15 : 0.4; to: 1
-                duration: appIcon.attention ? 320 : 650
+                from: appIcon.pulseMin; to: 1
+                duration: appIcon.pulseDuration
                 easing.type: Easing.InOutSine
               }
+            }
+
+            // Command finished: two quick flashes.
+            SequentialAnimation on flash {
+              running: appIcon.justFinished
+              NumberAnimation { from: 0; to: 1; duration: 150 }
+              NumberAnimation { from: 1; to: 0; duration: 150 }
+              NumberAnimation { from: 0; to: 1; duration: 150 }
+              NumberAnimation { from: 1; to: 0; duration: 150 }
             }
           }
         }

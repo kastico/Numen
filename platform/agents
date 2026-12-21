@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# Print local coding agent sessions as JSON.
+# Print local coding agent sessions and terminal activity as JSON.
 # {"agents":[{"id":"pi","name":"Pi","pid":123,"state":"running","status":"working",
 #   "elapsed":42,"started":1700000000,"project":"Numen","cwd":"/...",
 #   "title":"...","prompt":"...","action":"Read AGENTS.md","model":"...",
-#   "sandbox":"myproj","windowPid":456}]}
+#   "sandbox":"myproj","windowPid":456}],
+#  "terminals":[{"pid":456,"busy":true,"command":"make","jobs":1}]}
 #
 # Session details are best-effort and read-only: pi reads its JSONL session
 # files, OpenCode reads its local SQLite database. Agents without a known
@@ -73,6 +74,9 @@ def proc_table():
                 "comm": comm,
                 "state": tail[0],
                 "ppid": int(tail[1]),
+                "pgrp": int(tail[2]),
+                "tty": int(tail[4]),
+                "tpgid": int(tail[5]),
                 "starttime": int(tail[19]),
                 "args": [a for a in read_text("/proc/%d/cmdline" % pid).split("\0") if a],
             }
@@ -126,6 +130,48 @@ def hypr_window_pids():
 def shorten(text, limit=64):
     text = " ".join(str(text or "").split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+SHELLS = {"bash", "zsh", "fish", "sh", "dash", "ksh", "mksh", "nu", "elvish", "xonsh", "tcsh", "csh"}
+
+
+def terminal_activity(procs, windows):
+    """Foreground job per terminal window.
+
+    A shell whose tty foreground pgrp differs from its own pgrp has a command
+    running. Background jobs keep the shell's pgrp and are not reported.
+    """
+    children = {}
+    for pid, p in procs.items():
+        children.setdefault(p["ppid"], []).append(pid)
+
+    out = []
+    for window in sorted(windows):
+        stack = list(children.get(window, []))
+        seen = set()
+        command = ""
+        jobs = 0
+        has_shell = False
+        while stack:
+            pid = stack.pop()
+            if pid in seen:
+                continue
+            seen.add(pid)
+            p = procs[pid]
+            stack.extend(children.get(pid, []))
+            base = os.path.basename(p["args"][0]) if p["args"] else p["comm"]
+            if p["comm"] not in SHELLS and base not in SHELLS:
+                continue
+            has_shell = True
+            if p["tty"] == 0 or p["tpgid"] <= 0 or p["tpgid"] == p["pgrp"]:
+                continue
+            fg = procs.get(p["tpgid"])
+            if not command and fg and fg["state"] != "Z":
+                command = os.path.basename(fg["args"][0]) if fg["args"] else fg["comm"]
+            jobs += 1
+        if has_shell:
+            out.append({"pid": window, "busy": jobs > 0, "command": shorten(command, 32), "jobs": jobs})
+    return out
 
 
 def first_line(text, limit=64):
@@ -484,7 +530,7 @@ def main():
                 continue
         candidates.append((pid, p, key))
 
-    windows = hypr_window_pids() if candidates else set()
+    windows = hypr_window_pids()
     agents = []
     for pid, p, key in candidates:
         agent_id, name = AGENTS[key]
@@ -542,7 +588,7 @@ def main():
         agents.append(entry)
 
     agents.sort(key=lambda a: (STATUS_RANK.get(a["status"], 9), a["started"]))
-    print(json.dumps({"agents": agents}, separators=(",", ":")))
+    print(json.dumps({"agents": agents, "terminals": terminal_activity(procs, windows)}, separators=(",", ":")))
 
 
 if __name__ == "__main__":
