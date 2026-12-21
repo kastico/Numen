@@ -166,9 +166,14 @@ def terminal_activity(procs, windows):
             if p["tty"] == 0 or p["tpgid"] <= 0 or p["tpgid"] == p["pgrp"]:
                 continue
             fg = procs.get(p["tpgid"])
-            if not command and fg and fg["state"] != "Z":
-                command = os.path.basename(fg["args"][0]) if fg["args"] else fg["comm"]
-            jobs += 1
+            name = ""
+            if fg and fg["state"] != "Z":
+                name = os.path.basename(fg["args"][0]) if fg["args"] else fg["comm"]
+            # Agent processes report their own status in the agents list.
+            if name and name not in AGENTS:
+                if not command:
+                    command = name
+                jobs += 1
         if has_shell:
             out.append({"pid": window, "busy": jobs > 0, "command": shorten(command, 32), "jobs": jobs})
     return out

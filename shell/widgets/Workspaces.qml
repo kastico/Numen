@@ -134,7 +134,7 @@ Row {
             readonly property string status: agent ? String(agent.status || "") : ""
             readonly property bool agentBusy: status === "working"
             readonly property bool attention: status === "attention"
-            readonly property bool commandRunning: !agent && terminal ? !!terminal.busy : false
+            readonly property bool commandRunning: terminal ? !!terminal.busy : false
             readonly property bool live: agentBusy || attention || commandRunning
             readonly property int pulseDuration: attention ? 320 : (agentBusy ? 650 : 900)
             readonly property real pulseMin: attention ? 0.15 : (agentBusy ? 0.4 : 0.55)
@@ -143,18 +143,31 @@ Row {
             property real flash: 0
             property bool seenLive: false
             property bool justFinished: false
+            property bool pulsing: false
 
             onLiveChanged: {
-              if (live) seenLive = true
-              else if (seenLive) {
-                seenLive = false
-                justFinished = true
-                doneTimer.restart()
+              if (live) {
+                seenLive = true
+                pulsing = true
+                pulseTimer.restart()
+              } else {
+                pulsing = false
+                if (seenLive) {
+                  seenLive = false
+                  justFinished = true
+                  doneTimer.restart()
+                }
               }
             }
 
             // A delegate can be born already busy; no change signal will fire.
-            Component.onCompleted: appIcon.seenLive = appIcon.live
+            Component.onCompleted: {
+              appIcon.seenLive = appIcon.live
+              if (appIcon.live) {
+                appIcon.pulsing = true
+                pulseTimer.restart()
+              }
+            }
 
             anchors.verticalCenter: parent.verticalCenter
             width: root.appIconSize
@@ -164,6 +177,14 @@ Row {
               id: doneTimer
               interval: 1500
               onTriggered: appIcon.justFinished = false
+            }
+
+            // Activity settles into a static tint after a short pulse, so a
+            // background session can never leave an endless animation.
+            Timer {
+              id: pulseTimer
+              interval: 5000
+              onTriggered: appIcon.pulsing = false
             }
 
             Text {
@@ -180,12 +201,12 @@ Row {
               font.family: Config.appIconFamily
               font.pixelSize: root.appIconSize
               Accessible.ignored: true
-              opacity: appIcon.live ? appIcon.breath : 1
+              opacity: appIcon.attention || appIcon.pulsing ? appIcon.breath : 1
             }
 
-            // Agent/command running: breathe. Attention: blink fast.
+            // Activity: brief breathe. Attention: blink until handled.
             SequentialAnimation on breath {
-              running: appIcon.live
+              running: appIcon.attention || appIcon.pulsing
               loops: Animation.Infinite
               NumberAnimation {
                 from: 1; to: appIcon.pulseMin
