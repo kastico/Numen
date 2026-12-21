@@ -10,11 +10,28 @@ Row {
 
   readonly property string activeMode: Services.workspaceMode
   readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
+  readonly property var toplevels: Hyprland.toplevels ? Hyprland.toplevels.values : []
+  readonly property int maxAppIcons: Config.value(Config.bar, "workspaceAppIcons", 3)
+  readonly property int appIconSize: Math.round(Config.value(Config.bar, "height", 31) * 0.38)
 
   readonly property var sorted: {
     var list = Hyprland.workspaces && Hyprland.workspaces.values ? Hyprland.workspaces.values.slice() : []
     list.sort(function(a, b) { return a.id - b.id })
     return list
+  }
+
+  function appIdOf(toplevel) {
+    if (toplevel.wayland && toplevel.wayland.appId) return toplevel.wayland.appId
+    return toplevel.lastIpcObject && toplevel.lastIpcObject.class ? toplevel.lastIpcObject.class : ""
+  }
+
+  function windowsOf(id) {
+    var out = []
+    for (var i = 0; i < root.toplevels.length; i++) {
+      var toplevel = root.toplevels[i]
+      if (toplevel.workspace && toplevel.workspace.id === id) out.push(toplevel)
+    }
+    return out
   }
 
   function modeGlyph(mode) {
@@ -46,6 +63,7 @@ Row {
       id: chip
       required property var modelData
       readonly property bool active: root.activeId === modelData.id
+      readonly property var windows: root.windowsOf(modelData.id)
 
       implicitWidth: content.implicitWidth + 14
       implicitHeight: Math.round(Config.value(Config.bar, "height", 31) * 0.82)
@@ -71,6 +89,33 @@ Row {
           font.family: Config.value(Config.font, "family", "monospace")
           font.pixelSize: Config.value(Config.font, "size", 12)
           font.bold: chip.active
+        }
+
+        Repeater {
+          model: chip.windows.slice(0, root.maxAppIcons)
+
+          Image {
+            required property var modelData
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.appIconSize
+            height: root.appIconSize
+            sourceSize.width: root.appIconSize * 2
+            sourceSize.height: root.appIconSize * 2
+            source: Quickshell.iconPath(root.appIdOf(modelData), "application-x-executable")
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            smooth: true
+            Accessible.ignored: true
+          }
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: chip.windows.length > root.maxAppIcons
+          text: "+"
+          color: Config.color("muted", "#8b918f")
+          font.family: Config.value(Config.font, "family", "monospace")
+          font.pixelSize: Config.value(Config.font, "size", 12) - 3
         }
 
         Text {
