@@ -36,7 +36,9 @@ Item {
   property var appIcons: ({})
 
   // Simple Icons ships in shell/fonts; its glyphs are hex codepoints in app-icons.json.
-  readonly property string appIconFamily: appIconFont.name
+  // Without the font (deleted, or a trimmed install) icons fall back to the bar font.
+  readonly property bool appIconFontReady: appIconFont.status === FontLoader.Ready
+  readonly property string appIconFamily: appIconFontReady ? appIconFont.name : Config.value(Config.font, "family", "monospace")
 
   FontLoader {
     id: appIconFont
@@ -89,6 +91,7 @@ Item {
   // Glyph for a running app, by Wayland appId. Values are hex codepoints from
   // simple-icons.json; the default covers apps with no entry.
   function appIcon(appId) {
+    if (!root.appIconFontReady) return "\uf1b2"
     var map = root.appIcons || ({})
     var apps = map.apps || ({})
     var id = String(appId || "")

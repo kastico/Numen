@@ -34,6 +34,22 @@ Row {
     return out
   }
 
+  // Agent session whose terminal window is this toplevel. Matched by pid, so
+  // every window of one multi-window terminal shares the same badge.
+  function agentFor(toplevel) {
+    var pid = toplevel.lastIpcObject ? toplevel.lastIpcObject.pid : undefined
+    if (pid === undefined || pid === null) return null
+    var list = Services.agents || []
+    var found = null
+    for (var i = 0; i < list.length; i++) {
+      var agent = list[i]
+      if (!agent || Number(agent.windowPid) !== Number(pid)) continue
+      if (agent.status === "attention") return agent
+      if (!found) found = agent
+    }
+    return found
+  }
+
   function modeGlyph(mode) {
     if (mode === "scrolling") return "󰝥"
     if (mode === "floating") return "󰔶"
@@ -94,14 +110,46 @@ Row {
         Repeater {
           model: chip.windows.slice(0, root.maxAppIcons)
 
-          Text {
+          Item {
+            id: appIcon
             required property var modelData
+            readonly property var agent: root.agentFor(modelData)
+            readonly property string status: agent ? String(agent.status || "") : ""
+            readonly property bool busy: status === "working" || status === "running"
+            readonly property bool attention: status === "attention"
+            property real breath: 1
+
             anchors.verticalCenter: parent.verticalCenter
-            text: Config.appIcon(root.appIdOf(modelData))
-            color: chip.active ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f")
-            font.family: Config.appIconFamily || Config.value(Config.font, "family", "monospace")
-            font.pixelSize: root.appIconSize
-            Accessible.ignored: true
+            width: root.appIconSize
+            height: root.appIconSize
+
+            Text {
+              id: appGlyph
+              anchors.centerIn: parent
+              text: Config.appIcon(root.appIdOf(appIcon.modelData))
+              color: appIcon.busy || appIcon.attention
+                ? Config.color("accent", "#f04a32")
+                : (chip.active ? Config.color("foreground", "#e6dfd1") : Config.color("muted", "#8b918f"))
+              font.family: Config.appIconFamily
+              font.pixelSize: root.appIconSize
+              Accessible.ignored: true
+              opacity: appIcon.busy || appIcon.attention ? appIcon.breath : 1
+            }
+
+            SequentialAnimation on breath {
+              running: appIcon.busy || appIcon.attention
+              loops: Animation.Infinite
+              NumberAnimation {
+                from: 1; to: appIcon.attention ? 0.15 : 0.4
+                duration: appIcon.attention ? 320 : 650
+                easing.type: Easing.InOutSine
+              }
+              NumberAnimation {
+                from: appIcon.attention ? 0.15 : 0.4; to: 1
+                duration: appIcon.attention ? 320 : 650
+                easing.type: Easing.InOutSine
+              }
+            }
           }
         }
 
