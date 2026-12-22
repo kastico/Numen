@@ -114,6 +114,41 @@ def sandbox_of(pid, procs):
     return ""
 
 
+MULTIPLEXERS = ("tmux", "screen", "zellij")
+
+
+def is_multiplexer_process(p):
+    comm = p["comm"]
+    base = os.path.basename(p["args"][0]) if p["args"] else comm
+    return any(name in comm or name in base for name in MULTIPLEXERS)
+
+
+def multiplexer_window_pids(procs, windows):
+    """Window pids whose shell hosts a multiplexer client (tmux attach,
+    zellij, screen). Agents inside the multiplexer have no window ancestor of
+    their own, so they borrow the window of the client attached to it."""
+    out = []
+    for pid, p in procs.items():
+        if not is_multiplexer_process(p):
+            continue
+        for ancestor in ancestors(pid, procs):
+            if ancestor in windows:
+                out.append(ancestor)
+                break
+    return out
+
+
+def window_pid_of(pid, procs, windows, mux_windows):
+    for ancestor in ancestors(pid, procs):
+        if ancestor in windows:
+            return ancestor
+    if mux_windows:
+        for ancestor in ancestors(pid, procs):
+            if is_multiplexer_process(procs[ancestor]):
+                return mux_windows[0]
+    return 0
+
+
 def hypr_window_pids():
     try:
         raw = subprocess.run(
@@ -255,7 +290,7 @@ def tail_lines(path, max_lines=25, max_bytes=600000):
 # ----- pi ---------------------------------------------------------------------
 
 
-def pi_session(cwd, started, now):
+def pi_session(cwd, started, now, claimed):
     root = os.path.join(HOME, ".pi", "agent", "sessions")
     if not os.path.isdir(root) or not cwd:
         return None
@@ -267,27 +302,32 @@ def pi_session(cwd, started, now):
     if not names:
         return None
 
+    # A resumed session's file predates the process, so match the file this
+    # process is writing: it must have been touched after the process started.
+    # Closest creation time wins among unclaimed files.
     best = None
     for name in names:
         path = os.path.join(folder, name)
+        if path in claimed:
+            continue
         match = re.match(r"(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)_", name)
         if not match:
             continue
         try:
             created = datetime.strptime(match.group(1), "%Y-%m-%dT%H-%M-%S-%fZ").replace(tzinfo=timezone.utc).timestamp()
-        except ValueError:
+            mtime = os.path.getmtime(path)
+        except (ValueError, OSError):
+            continue
+        if mtime < started - 5:
             continue
         gap = abs(created - started)
-        if gap <= 180 and (best is None or gap < best[0]):
-            best = (gap, path, created)
+        if best is None or gap < best[0]:
+            best = (gap, path, created, mtime)
     if best is None:
         return None
 
-    _, path, created = best
-    try:
-        mtime = os.path.getmtime(path)
-    except OSError:
-        return None
+    _, path, created, mtime = best
+    claimed.add(path)
 
     action = ""
     prompt = ""
@@ -359,6 +399,10 @@ def pi_session(cwd, started, now):
     recent = (now - mtime) <= ACTIVE_WINDOW
     if last_role == "assistant" and last_stop in ("stop", "error", "aborted", "length"):
         status = "done"
+    elif last_role == "assistant" and last_stop == "toolUse":
+        # A tool is running or its result is being processed: still working,
+        # even when the session file has not changed for a while.
+        status = "working"
     elif recent:
         status = "working"
     else:
@@ -536,7 +580,12 @@ def main():
         candidates.append((pid, p, key))
 
     windows = hypr_window_pids()
+    mux_windows = multiplexer_window_pids(procs, windows) if windows else []
     agents = []
+    claimed = set()
+    # Assign sessions oldest process first so the newest process can take a
+    # resumed file that predates it.
+    candidates.sort(key=lambda c: starts[c[0]])
     for pid, p, key in candidates:
         agent_id, name = AGENTS[key]
         cwd = ""
@@ -550,11 +599,11 @@ def main():
         status = "running"
         detail = {}
         if key == "pi" and p["state"] in ("T", "t"):
-            detail = pi_session(cwd, started, now) or {}
+            detail = pi_session(cwd, started, now, claimed) or {}
             if detail:
                 detail["status"] = "idle"
         elif key == "pi":
-            detail = pi_session(cwd, started, now) or {}
+            detail = pi_session(cwd, started, now, claimed) or {}
         elif key == "opencode":
             detail = opencode_session(cwd, now) or {}
             if p["state"] in ("T", "t") and detail:
@@ -562,12 +611,7 @@ def main():
         if detail.get("status"):
             status = detail["status"]
 
-        window_pid = 0
-        if windows:
-            for ancestor in ancestors(pid, procs):
-                if ancestor in windows:
-                    window_pid = ancestor
-                    break
+        window_pid = window_pid_of(pid, procs, windows, mux_windows) if windows else 0
 
         entry = {
             "id": agent_id,
