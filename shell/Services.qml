@@ -16,6 +16,7 @@ QtObject {
   property var terminals: []
   property var sandboxes: []
   property var aiProviders: []
+  property var mouseBattery: ({ percent: null })
   property string workspaceMode: "dwindle"
   property int workspaceId: -1
 
@@ -149,5 +150,23 @@ QtObject {
     repeat: true
     triggeredOnStart: true
     onTriggered: if (!root.aiProc.running) root.aiProc.running = true
+  }
+
+  // Wireless mouse charge; Solaar talks HID++ to the receiver, so poll slowly.
+  property Process mouseBatteryProc: Process {
+    command: [Config.platformDir + "/mouse-battery"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.mouseBattery = JSON.parse(text) } catch (e) {}
+      }
+    }
+  }
+
+  property Timer mouseBatteryTimer: Timer {
+    interval: 60000
+    running: true
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: if (!root.mouseBatteryProc.running) root.mouseBatteryProc.running = true
   }
 }

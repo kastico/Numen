@@ -1,0 +1,16 @@
+#!/bin/sh
+# Wireless mouse battery as JSON for the MouseBattery widget.
+# {"percent":85} or {"percent":null} when no mouse is reporting.
+# Solaar speaks HID++; without it installed, or without read access to the
+# receiver (udev/plugdev), there is nothing to show.
+set -u
+
+percent=""
+if command -v solaar >/dev/null 2>&1; then
+  percent=$(solaar show 2>/dev/null | sed -n 's/^ *Battery[[:space:]]*:[[:space:]]*\([0-9][0-9]*\)%.*/\1/p' | head -n 1)
+fi
+if [ -n "$percent" ]; then
+  printf '{"percent":%s}\n' "$percent"
+else
+  printf '{"percent":null}\n'
+fi
