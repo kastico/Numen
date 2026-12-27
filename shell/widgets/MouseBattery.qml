@@ -15,7 +15,7 @@ Text {
   readonly property bool low: !root.charging && root.percent > 15 && root.percent <= 30
   readonly property string levelIcon: root.charging ? "󰂄"
     : root.percent >= 60 ? "󰁹"
-    : root.percent > 15 ? "󰁻"
+    : root.percent > 20 ? "󰁻"
     : "󰂃"
 
   visible: root.percent >= 0
