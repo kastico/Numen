@@ -19,6 +19,7 @@ Item {
   readonly property var launcher: root.tokens.launcher || ({})
   readonly property var window: root.tokens.window || ({})
   readonly property var motion: root.tokens.motion || ({})
+  readonly property var battery: root.tokens.battery || ({})
   readonly property var terminal: root.tokens.terminal || ["ghostty", "-e"]
 
   readonly property var defaultApps: ({

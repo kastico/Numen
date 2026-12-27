@@ -26,6 +26,7 @@ PanelWindow {
     case "audio": return "AudioPopup.qml"
     case "network": return "NetworkPopup.qml"
     case "bluetooth": return "BluetoothPopup.qml"
+    case "battery": return "BatteryPopup.qml"
     case "notifications": return "NotificationsPopup.qml"
     case "system": return "SystemPopup.qml"
     case "display": return "DisplayPopup.qml"
