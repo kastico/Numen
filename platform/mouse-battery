@@ -1,15 +1,29 @@
 #!/bin/sh
 # Wireless mouse battery as JSON for the MouseBattery widget.
 # {"percent":85} or {"percent":null} when no mouse is reporting.
-# Solaar speaks HID++; without it installed, or without read access to the
-# receiver (udev/plugdev), there is nothing to show.
+# Solaar speaks HID++ to the receiver and prints the device-reported level:
+# "Battery: 90%, BatteryStatus.DISCHARGING, next level 50%." The first
+# percentage is the charge; "next level" is only the firmware's next report
+# threshold, not the charge. Older Logitech batteries report coarse steps.
 set -u
+
+read_level() {
+  sed -n 's/^ *Battery[[:space:]]*:[[:space:]]*\([0-9][0-9]*\)%.*/\1/p' | head -n 1
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+  # Captured from the G305 (90% charge, next report threshold 50%).
+  sample='     Battery: 90%, BatteryStatus.DISCHARGING, next level 50%.'
+  [ "$(printf '%s\n' "$sample" | read_level)" = "90" ] || exit 1
+  [ "$(printf '     Battery: unknown (device is offline).\n' | read_level)" = "" ] || exit 1
+  exit 0
+fi
 
 percent=""
 if command -v solaar >/dev/null 2>&1; then
-  percent=$(solaar show 2>/dev/null | sed -n 's/^ *Battery[[:space:]]*:[[:space:]]*\([0-9][0-9]*\)%.*/\1/p' | head -n 1)
+  percent=$(timeout 20 solaar show 2>/dev/null | read_level)
 fi
-if [ -n "$percent" ]; then
+if [ -n "$percent" ] && [ "$percent" -ge 0 ] && [ "$percent" -le 100 ] 2>/dev/null; then
   printf '{"percent":%s}\n' "$percent"
 else
   printf '{"percent":null}\n'

@@ -74,6 +74,8 @@ def battery_adapter(script):
 
 def mouse_battery():
     battery_adapter("mouse-battery")
+    result = run("mouse-battery", "--selftest")
+    assert result.returncode == 0, result.stderr
 
 
 def headset_battery():
