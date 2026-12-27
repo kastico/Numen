@@ -78,6 +78,8 @@ def mouse_battery():
 
 def headset_battery():
     battery_adapter("headset-battery")
+    result = run("headset-battery", "--selftest")
+    assert result.returncode == 0, result.stderr
 
 
 def keyboard_battery():

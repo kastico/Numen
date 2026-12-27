@@ -3,15 +3,17 @@
 # widget. {"percent":85} or {"percent":null} when the headset is off or no
 # dongle is found (00b7/0c9d/0fcc revisions share the protocol).
 # Vendor report id 0x66: ask 0x89, the reply echoes 0x89 (or 0x0D) with the
-# charge level in byte 4 once the state bytes 2-3 are non-zero.
+# charge level in byte 4 once the state bytes 2-3 are non-zero. This headset
+# answered: 66 89 0f 5a 47 00 ... -> 71%.
 import glob
 import json
 import os
 import select
+import sys
 import time
 
 VENDOR = "000003F0"
-PRODUCTS = ("000005B7", "00000C9D", "00000FCC")
+PRODUCTS = ("000005B7", "00000C8C", "00000C9D", "00000FCC")
 REPORT_ID, CMD_BATTERY, REPLY_BATTERY, REPLY_ALTERNATE = 0x66, 0x89, 0x89, 0x0D
 RESPONSE_SECONDS = 1.5
 
@@ -45,7 +47,7 @@ def level(report):
         return None
     if report[2] == 0 and report[3] == 0:
         return None
-    return report[4] if 0 <= report[4] <= 100 else None
+    return report[4] if 1 <= report[4] <= 100 else None
 
 
 def query(node):
@@ -73,7 +75,20 @@ def query(node):
     return None
 
 
+def selftest():
+    # Captured from this Cloud III (71%); 0x0D is the alternate reply echo.
+    assert level(bytes([0x66, 0x89, 0x0F, 0x5A, 0x47]) + bytes(57)) == 71
+    assert level(bytes([0x66, 0x0D, 0x0F, 0x5A, 0x32]) + bytes(57)) == 50
+    assert level(bytes([0x66, 0x89, 0x00, 0x00, 0x47]) + bytes(57)) is None
+    assert level(bytes([0x66, 0x89, 0x0F, 0x5A, 0x00]) + bytes(57)) is None
+    assert level(bytes([0x66, 0x89, 0x0F, 0x5A, 0x65]) + bytes(57)) is None
+    assert level(bytes([0x65, 0x89, 0x0F, 0x5A, 0x47]) + bytes(57)) is None
+
+
 def main():
+    if "--selftest" in sys.argv[1:]:
+        selftest()
+        return
     percent = None
     for node in devices():
         percent = query(node)

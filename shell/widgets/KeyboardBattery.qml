@@ -9,11 +9,14 @@ Text {
   readonly property int percent: root.keyboard && root.keyboard.percent !== null && root.keyboard.percent !== undefined
     ? root.keyboard.percent
     : -1
-  readonly property bool low: root.percent >= 0 && root.percent <= 20
+  readonly property bool critical: root.percent >= 0 && root.percent <= 15
+  readonly property bool low: root.percent > 15 && root.percent <= 30
 
   visible: root.percent >= 0
   text: root.percent >= 0 ? "󰌌 " + root.percent + "%" : ""
-  color: root.low ? Config.color("accent", "#f04a32") : Config.color("foreground", "#ffffff")
+  color: root.critical ? Config.color("urgent", "#e05a3a")
+    : root.low ? Config.color("warning", "#c9893f")
+    : Config.color("foreground", "#ffffff")
   font.family: Config.value(Config.font, "family", "monospace")
   font.pixelSize: Config.value(Config.font, "size", 12)
   verticalAlignment: Text.AlignVCenter
