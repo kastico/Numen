@@ -3,6 +3,7 @@
 #   ./install.sh          ~/.local/bin/numen wrapper
 #   ./install.sh --hypr    also link hypr/ into ~/.config/numen/hypr
 #   ./install.sh --greeter point greetd at the Numen greeter (needs sudo)
+#   ./install.sh --udev    allow reading wireless headset/keyboard charge (needs sudo)
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -62,6 +63,13 @@ for arg in "$@"; do
 Hyprland (Lua config provider, 0.57+) now loads $config/hypr/hyprland.lua.
 The legacy .conf fragments stay in hypr/ for older Hyprland builds.
 EOF
+    ;;
+  --udev)
+    rule=60-numen-hid.rules
+    sudo install -m 0644 "$repo/udev/$rule" "/etc/udev/rules.d/$rule"
+    sudo udevadm control --reload
+    sudo udevadm trigger --subsystem-match=hidraw
+    echo "installed /etc/udev/rules.d/$rule"
     ;;
   --greeter)
     chmod +x "$repo/platform/greeter-session"

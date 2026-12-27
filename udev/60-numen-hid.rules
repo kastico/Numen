@@ -1,0 +1,17 @@
+# Raw HID access for the peripherals whose charge Numen polls itself.
+# TAG+="uaccess" grants the seated user an ACL, like Solaar's Logitech rule.
+SUBSYSTEM!="hidraw", GOTO="numen_hid_end"
+
+# HyperX Cloud III Wireless (and revisions sharing the report-0x66 battery protocol).
+ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="05b7", TAG+="uaccess"
+ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="0c8c", TAG+="uaccess"
+ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="0c9d", TAG+="uaccess"
+ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="0fcc", TAG+="uaccess"
+
+# MonsGeek/Akko 2.4 GHz wireless keyboard dongles (report 0xF7 status protocol).
+ATTRS{idVendor}=="3151", ATTRS{idProduct}=="4011", TAG+="uaccess"
+ATTRS{idVendor}=="3151", ATTRS{idProduct}=="502b", TAG+="uaccess"
+ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5037", TAG+="uaccess"
+ATTRS{idVendor}=="3151", ATTRS{idProduct}=="5038", TAG+="uaccess"
+
+LABEL="numen_hid_end"

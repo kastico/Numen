@@ -64,6 +64,28 @@ def widgets():
     assert isinstance(data["available"], list), "available must be a list"
 
 
+def battery_adapter(script):
+    data = json.loads(run(script).stdout)
+    assert set(data) == {"percent"}, "unexpected battery keys %s" % set(data)
+    percent = data["percent"]
+    assert percent is None or (isinstance(percent, int) and 0 <= percent <= 100), \
+        "percent out of range: %r" % percent
+
+
+def mouse_battery():
+    battery_adapter("mouse-battery")
+
+
+def headset_battery():
+    battery_adapter("headset-battery")
+
+
+def keyboard_battery():
+    battery_adapter("keyboard-battery")
+    result = run("keyboard-battery", "--selftest")
+    assert result.returncode == 0, result.stderr
+
+
 def defaults():
     assert run("defaults", "get", "browser").stdout.strip() != "", "browser unset"
 
@@ -173,6 +195,9 @@ for name, fn in [
     ("workspace-mode", workspace_mode),
     ("action list", action_registry),
     ("widgets", widgets),
+    ("mouse battery", mouse_battery),
+    ("headset battery", headset_battery),
+    ("keyboard battery", keyboard_battery),
     ("defaults", defaults),
     ("brightness", brightness),
     ("night-light", night_light),

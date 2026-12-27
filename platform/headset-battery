@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# Battery of a HyperX Cloud III Wireless headset as JSON for the HeadsetBattery
+# widget. {"percent":85} or {"percent":null} when the headset is off or no
+# dongle is found (00b7/0c9d/0fcc revisions share the protocol).
+# Vendor report id 0x66: ask 0x89, the reply echoes 0x89 (or 0x0D) with the
+# charge level in byte 4 once the state bytes 2-3 are non-zero.
+import glob
+import json
+import os
+import select
+import time
+
+VENDOR = "000003F0"
+PRODUCTS = ("000005B7", "00000C9D", "00000FCC")
+REPORT_ID, CMD_BATTERY, REPLY_BATTERY, REPLY_ALTERNATE = 0x66, 0x89, 0x89, 0x0D
+RESPONSE_SECONDS = 1.5
+
+
+def devices():
+    """hidraw nodes of a Cloud III dongle, the report-0x66 collection first."""
+    preferred, others = [], []
+    for uevent in sorted(glob.glob("/sys/class/hidraw/hidraw*/device/uevent")):
+        try:
+            fields = dict(line.rstrip("\n").split("=", 1) for line in open(uevent) if "=" in line)
+            hid = fields.get("HID_ID", "").split(":")
+        except OSError:
+            continue
+        if len(hid) != 3 or hid[1] != VENDOR or hid[2] not in PRODUCTS:
+            continue
+        node = "/dev/" + os.path.basename(os.path.dirname(os.path.dirname(uevent)))
+        try:
+            descriptor = os.path.join(os.path.dirname(uevent), "report_descriptor")
+            has_report = b"\x85\x66" in open(descriptor, "rb").read()
+        except OSError:
+            has_report = False
+        (preferred if has_report else others).append(node)
+    return preferred + others
+
+
+def level(report):
+    """Percent from a battery reply, None for any other or an off headset."""
+    if len(report) < 5 or report[0] != REPORT_ID:
+        return None
+    if report[1] not in (REPLY_BATTERY, REPLY_ALTERNATE):
+        return None
+    if report[2] == 0 and report[3] == 0:
+        return None
+    return report[4] if 0 <= report[4] <= 100 else None
+
+
+def query(node):
+    try:
+        fd = os.open(node, os.O_RDWR)
+    except OSError:
+        return None
+    try:
+        for _ in range(8):  # drop stale reports before asking
+            if not select.select([fd], [], [], 0)[0]:
+                break
+            os.read(fd, 256)
+        os.write(fd, bytes([REPORT_ID, CMD_BATTERY]) + bytes(60))
+        deadline = time.monotonic() + RESPONSE_SECONDS
+        while time.monotonic() < deadline:
+            if not select.select([fd], [], [], deadline - time.monotonic())[0]:
+                break
+            found = level(os.read(fd, 256))
+            if found is not None:
+                return found
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+    return None
+
+
+def main():
+    percent = None
+    for node in devices():
+        percent = query(node)
+        if percent is not None:
+            break
+    print(json.dumps({"percent": percent}, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

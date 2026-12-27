@@ -26,6 +26,8 @@ TITLES = {
     "Network": "Network",
     "Battery": "Battery",
     "MouseBattery": "Mouse battery",
+    "HeadsetBattery": "Headset battery",
+    "KeyboardBattery": "Keyboard battery",
     "Updates": "Updates",
     "Notifications": "Notifications",
     "Clock": "Clock",

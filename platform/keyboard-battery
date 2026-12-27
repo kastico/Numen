@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+# Battery of a MonsGeek/Akko 2.4 GHz wireless keyboard as JSON for the
+# KeyboardBattery widget: {"percent":85} or {"percent":null} when no dongle is
+# found or the dongle has no fresh frame from the board.
+# The dongle answers GET_DONGLE_STATUS (0xF7) locally on its vendor feature
+# collection 0xFFFF:0x02: a 64-byte report plus the report ID, checksum at
+# byte 8. The reply keeps the report ID at byte 0 and the level at byte 2.
+import fcntl
+import glob
+import json
+import os
+import sys
+
+VENDOR = "00003151"
+PRODUCTS = ("00004011", "0000502B", "00005037", "00005038")
+REPORT_ID, CMD_STATUS, CHECKSUM = 0x00, 0xF7, 8
+REPORT_LEN = 65
+HIDIOCSFEATURE = 0x06
+HIDIOCGFEATURE = 0x07
+
+
+def ioc(nr, size):
+    return (3 << 30) | (size << 16) | (ord("H") << 8) | nr
+
+
+def devices():
+    """hidraw nodes of a MonsGeek/Akko wireless dongle, config interface first."""
+    preferred, others = [], []
+    for uevent in sorted(glob.glob("/sys/class/hidraw/hidraw*/device/uevent")):
+        try:
+            fields = dict(line.rstrip("\n").split("=", 1) for line in open(uevent) if "=" in line)
+            hid = fields.get("HID_ID", "").split(":")
+        except OSError:
+            continue
+        if len(hid) != 3 or hid[1] != VENDOR or hid[2] not in PRODUCTS:
+            continue
+        node = "/dev/" + os.path.basename(os.path.dirname(os.path.dirname(uevent)))
+        try:
+            descriptor = os.path.join(os.path.dirname(uevent), "report_descriptor")
+            has_vendor_page = b"\x06\xff\xff" in open(descriptor, "rb").read()
+        except OSError:
+            has_vendor_page = False
+        (preferred if has_vendor_page else others).append(node)
+    return preferred + others
+
+
+def level(reply):
+    """Percent from a dongle status reply, None when there is no frame."""
+    if len(reply) < 3 or reply[0] != REPORT_ID:
+        return None
+    percent = reply[2]
+    return percent if 1 <= percent <= 100 else None
+
+
+def query(node):
+    try:
+        fd = os.open(node, os.O_RDWR)
+    except OSError:
+        return None
+    try:
+        request = bytearray(REPORT_LEN)
+        request[0] = REPORT_ID
+        request[1] = CMD_STATUS
+        request[CHECKSUM] = (0xFF - sum(request[:CHECKSUM])) & 0xFF
+        fcntl.ioctl(fd, ioc(HIDIOCSFEATURE, REPORT_LEN), request)
+        reply = bytearray(REPORT_LEN)
+        reply[0] = REPORT_ID
+        fcntl.ioctl(fd, ioc(HIDIOCGFEATURE, REPORT_LEN), reply)
+        return level(reply)
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+
+
+def selftest():
+    # Frames captured from a 3151:4011 dongle (52%) and this 3151:502b (100%).
+    assert level(bytes([0x00, 0x34, 0x34, 0x00, 0x01, 0x01, 0x01, 0x00])) == 52
+    assert level(bytes([0x00, 0x00, 0x64, 0x00, 0x00, 0x01, 0x01, 0x01])) == 100
+    assert level(bytes(REPORT_LEN)) is None
+    assert level(bytes([0x00, 0x01, 0x00])) is None
+    assert level(bytes([0x00, 0x01, 0x65])) is None
+
+
+def main():
+    if "--selftest" in sys.argv[1:]:
+        selftest()
+        return
+    percent = None
+    for node in devices():
+        percent = query(node)
+        if percent is not None:
+            break
+    print(json.dumps({"percent": percent}, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

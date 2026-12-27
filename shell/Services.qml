@@ -17,6 +17,8 @@ QtObject {
   property var sandboxes: []
   property var aiProviders: []
   property var mouseBattery: ({ percent: null })
+  property var headsetBattery: ({ percent: null })
+  property var keyboardBattery: ({ percent: null })
   property string workspaceMode: "dwindle"
   property int workspaceId: -1
 
@@ -168,5 +170,41 @@ QtObject {
     repeat: true
     triggeredOnStart: true
     onTriggered: if (!root.mouseBatteryProc.running) root.mouseBatteryProc.running = true
+  }
+
+  // Wireless headset charge; the HyperX dongle answers one vendor report.
+  property Process headsetBatteryProc: Process {
+    command: [Config.platformDir + "/headset-battery"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.headsetBattery = JSON.parse(text) } catch (e) {}
+      }
+    }
+  }
+
+  property Timer headsetBatteryTimer: Timer {
+    interval: 60000
+    running: true
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: if (!root.headsetBatteryProc.running) root.headsetBatteryProc.running = true
+  }
+
+  // Wireless keyboard charge; the dongle answers a vendor status report.
+  property Process keyboardBatteryProc: Process {
+    command: [Config.platformDir + "/keyboard-battery"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.keyboardBattery = JSON.parse(text) } catch (e) {}
+      }
+    }
+  }
+
+  property Timer keyboardBatteryTimer: Timer {
+    interval: 60000
+    running: true
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: if (!root.keyboardBatteryProc.running) root.keyboardBatteryProc.running = true
   }
 }
