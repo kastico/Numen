@@ -16,9 +16,9 @@ QtObject {
   property var terminals: []
   property var sandboxes: []
   property var aiProviders: []
-  property var mouseBattery: ({ percent: null })
-  property var headsetBattery: ({ percent: null })
-  property var keyboardBattery: ({ percent: null })
+  property var mouseBattery: ({ percent: null, charging: false })
+  property var headsetBattery: ({ percent: null, charging: false })
+  property var keyboardBattery: ({ percent: null, charging: false })
   property string workspaceMode: "dwindle"
   property int workspaceId: -1
 

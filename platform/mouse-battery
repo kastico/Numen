@@ -1,30 +1,48 @@
 #!/bin/sh
 # Wireless mouse battery as JSON for the MouseBattery widget.
-# {"percent":85} or {"percent":null} when no mouse is reporting.
-# Solaar speaks HID++ to the receiver and prints the device-reported level:
-# "Battery: 90%, BatteryStatus.DISCHARGING, next level 50%." The first
-# percentage is the charge; "next level" is only the firmware's next report
-# threshold, not the charge. Older Logitech batteries report coarse steps.
+# {"percent":85,"charging":false} or {"percent":null,"charging":false} when no
+# mouse is reporting. Solaar speaks HID++ to the receiver and prints the
+# device-reported level: "Battery: 90%, BatteryStatus.DISCHARGING, next level
+# 50%." The first percentage is the charge; "next level" is only the
+# firmware's next report threshold, not the charge. Older Logitech batteries
+# report coarse steps.
 set -u
 
 read_level() {
   sed -n 's/^ *Battery[[:space:]]*:[[:space:]]*\([0-9][0-9]*\)%.*/\1/p' | head -n 1
 }
 
+read_charging() {
+  status=$(sed -n 's/^ *Battery:.*BatteryStatus\.\([A-Z_]*\).*/\1/p' | head -n 1)
+  case "$status" in
+    RECHARGING|ALMOST_FULL|FULL|SLOW_RECHARGE) printf 'true' ;;
+    *) printf 'false' ;;
+  esac
+}
+
 if [ "${1:-}" = "--selftest" ]; then
   # Captured from the G305 (90% charge, next report threshold 50%).
   sample='     Battery: 90%, BatteryStatus.DISCHARGING, next level 50%.'
   [ "$(printf '%s\n' "$sample" | read_level)" = "90" ] || exit 1
-  [ "$(printf '     Battery: unknown (device is offline).\n' | read_level)" = "" ] || exit 1
+  [ "$(printf '%s\n' "$sample" | read_charging)" = "false" ] || exit 1
+  charging='     Battery: 80%, BatteryStatus.RECHARGING, next level 50%.'
+  [ "$(printf '%s\n' "$charging" | read_level)" = "80" ] || exit 1
+  [ "$(printf '%s\n' "$charging" | read_charging)" = "true" ] || exit 1
+  offline='     Battery: unknown (device is offline).'
+  [ "$(printf '%s\n' "$offline" | read_level)" = "" ] || exit 1
+  [ "$(printf '%s\n' "$offline" | read_charging)" = "false" ] || exit 1
   exit 0
 fi
 
 percent=""
+charging="false"
 if command -v solaar >/dev/null 2>&1; then
-  percent=$(timeout 20 solaar show 2>/dev/null | read_level)
+  output=$(timeout 20 solaar show 2>/dev/null)
+  percent=$(printf '%s\n' "$output" | read_level)
+  charging=$(printf '%s\n' "$output" | read_charging)
 fi
 if [ -n "$percent" ] && [ "$percent" -ge 0 ] && [ "$percent" -le 100 ] 2>/dev/null; then
-  printf '{"percent":%s}\n' "$percent"
+  printf '{"percent":%s,"charging":%s}\n' "$percent" "$charging"
 else
-  printf '{"percent":null}\n'
+  printf '{"percent":null,"charging":false}\n'
 fi

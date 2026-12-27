@@ -66,10 +66,12 @@ def widgets():
 
 def battery_adapter(script):
     data = json.loads(run(script).stdout)
-    assert set(data) == {"percent"}, "unexpected battery keys %s" % set(data)
+    assert set(data) == {"percent", "charging"}, "unexpected battery keys %s" % set(data)
     percent = data["percent"]
     assert percent is None or (isinstance(percent, int) and 0 <= percent <= 100), \
         "percent out of range: %r" % percent
+    assert isinstance(data["charging"], bool), "charging must be a bool"
+    assert percent is not None or data["charging"] is False, "offline device cannot charge"
 
 
 def mouse_battery():

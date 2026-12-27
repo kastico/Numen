@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # Battery of a HyperX Cloud III Wireless headset as JSON for the HeadsetBattery
-# widget. {"percent":85} or {"percent":null} when the headset is off or no
-# dongle is found (00b7/0c9d/0fcc revisions share the protocol).
-# Vendor report id 0x66: ask 0x89, the reply echoes 0x89 (or 0x0D) with the
-# charge level in byte 4 once the state bytes 2-3 are non-zero. This headset
-# answered: 66 89 0f 5a 47 00 ... -> 71%.
+# widget. {"percent":85,"charging":false} or {"percent":null,"charging":false}
+# when the headset is off or no dongle is found (05b7/0c8c/0c9d/0fcc revisions
+# share the protocol). Vendor report id 0x66: ask 0x89, the reply echoes 0x89
+# (or 0x0D) with charge in byte 4 and charging flag in byte 5 once state bytes
+# 2-3 are non-zero. This headset answered: 66 89 0f 5a 47 00 ... -> 71%.
 import glob
 import json
 import os
@@ -39,15 +39,18 @@ def devices():
     return preferred + others
 
 
-def level(report):
-    """Percent from a battery reply, None for any other or an off headset."""
-    if len(report) < 5 or report[0] != REPORT_ID:
+def parse(report):
+    """(percent, charging) from a battery reply, None for other/off replies."""
+    if len(report) < 6 or report[0] != REPORT_ID:
         return None
     if report[1] not in (REPLY_BATTERY, REPLY_ALTERNATE):
         return None
     if report[2] == 0 and report[3] == 0:
         return None
-    return report[4] if 1 <= report[4] <= 100 else None
+    percent = report[4]
+    if not 1 <= percent <= 100:
+        return None
+    return percent, report[5] == 0x01
 
 
 def query(node):
@@ -65,7 +68,7 @@ def query(node):
         while time.monotonic() < deadline:
             if not select.select([fd], [], [], deadline - time.monotonic())[0]:
                 break
-            found = level(os.read(fd, 256))
+            found = parse(os.read(fd, 256))
             if found is not None:
                 return found
     except OSError:
@@ -76,25 +79,27 @@ def query(node):
 
 
 def selftest():
-    # Captured from this Cloud III (71%); 0x0D is the alternate reply echo.
-    assert level(bytes([0x66, 0x89, 0x0F, 0x5A, 0x47]) + bytes(57)) == 71
-    assert level(bytes([0x66, 0x0D, 0x0F, 0x5A, 0x32]) + bytes(57)) == 50
-    assert level(bytes([0x66, 0x89, 0x00, 0x00, 0x47]) + bytes(57)) is None
-    assert level(bytes([0x66, 0x89, 0x0F, 0x5A, 0x00]) + bytes(57)) is None
-    assert level(bytes([0x66, 0x89, 0x0F, 0x5A, 0x65]) + bytes(57)) is None
-    assert level(bytes([0x65, 0x89, 0x0F, 0x5A, 0x47]) + bytes(57)) is None
+    # Captured from this Cloud III (71%, discharging); 0x0D is the alternate echo.
+    assert parse(bytes([0x66, 0x89, 0x0F, 0x5A, 0x47, 0x00]) + bytes(56)) == (71, False)
+    assert parse(bytes([0x66, 0x89, 0x0F, 0x5A, 0x47, 0x01]) + bytes(56)) == (71, True)
+    assert parse(bytes([0x66, 0x0D, 0x0F, 0x5A, 0x32, 0x00]) + bytes(56)) == (50, False)
+    assert parse(bytes([0x66, 0x89, 0x00, 0x00, 0x47, 0x00]) + bytes(56)) is None
+    assert parse(bytes([0x66, 0x89, 0x0F, 0x5A, 0x00, 0x00]) + bytes(56)) is None
+    assert parse(bytes([0x66, 0x89, 0x0F, 0x5A, 0x65, 0x00]) + bytes(56)) is None
+    assert parse(bytes([0x65, 0x89, 0x0F, 0x5A, 0x47, 0x00]) + bytes(56)) is None
 
 
 def main():
     if "--selftest" in sys.argv[1:]:
         selftest()
         return
-    percent = None
+    result = None
     for node in devices():
-        percent = query(node)
-        if percent is not None:
+        result = query(node)
+        if result is not None:
             break
-    print(json.dumps({"percent": percent}, separators=(",", ":")))
+    percent, charging = result if result is not None else (None, False)
+    print(json.dumps({"percent": percent, "charging": charging}, separators=(",", ":")))
 
 
 if __name__ == "__main__":
