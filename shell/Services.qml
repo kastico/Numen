@@ -183,7 +183,7 @@ QtObject {
   }
 
   property Timer headsetBatteryTimer: Timer {
-    interval: 60000
+    interval: 3000
     running: true
     repeat: true
     triggeredOnStart: true
@@ -201,7 +201,7 @@ QtObject {
   }
 
   property Timer keyboardBatteryTimer: Timer {
-    interval: 60000
+    interval: 3000
     running: true
     repeat: true
     triggeredOnStart: true
